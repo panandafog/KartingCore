@@ -24,7 +24,7 @@ swift test
 | [Resources](Resources) | Club configuration bundled by the iOS and Android builds |
 | [Tests](Tests/KartingCoreTests) | Offline examples and regression tests |
 
-For example, `PilotRaceMatch` compares results within one club. `LiveBoardLinks` checks the participants on two timing boards before linking a driver to a public profile. Each app owns its HTTP and WebSocket connections, credential storage, and UI.
+`PilotIdentity` combines archive and Activity Box favorites within a club. `PilotLink` rejects conflicting IDs. `PilotResultIndex` checks the kart, lap, name, and start time, and `PilotRaceMatch` compares protocols when the start times differ. `LiveBoardLinks` checks the participants on two timing boards before linking a driver to a public profile. Each app owns its HTTP and WebSocket connections, credential storage, and UI.
 
 ## Use the package with an app
 

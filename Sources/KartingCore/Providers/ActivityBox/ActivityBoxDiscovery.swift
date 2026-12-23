@@ -47,6 +47,7 @@ public struct ActivityBoxConnection: Sendable {
 
     public static let accountRoutes: Set<String> = [
         "device.token", "login.basicLogin", "person.profileV2", "person.profile", "livetiming.settings",
+        "person.picture", "ranking.settingsV2", "ranking.recordsV2",
         "activity-history.list", "activity-history.details", "racestatistics.session", "racestatistics.laps"
     ]
 

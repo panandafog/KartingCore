@@ -7,6 +7,7 @@ public enum PilotRaceMatch {
         public let bestLap: Int
         public var kart: String?
         private var sequence: [Int] = []
+        public var hasLapSequence: Bool { sequence.count >= 4 }
 
         public init?(name: String, position: Int?, bestLap: Int?, kart: String? = nil) {
             let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
