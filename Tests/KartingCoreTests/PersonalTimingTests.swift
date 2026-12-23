@@ -3,6 +3,25 @@ import KartingCore
 import Testing
 
 struct PersonalTimingTests {
+    @Test func primoRequiresUniqueRowAndPublishedMemberInThisHeat() throws {
+        let row = LiveDriver(id: "r12", name: "  Blue ")
+        let heat = LiveRace(id: "heat", name: "", drivers: [row])
+        let candidate = try #require(PrimoLiveCandidate(race: heat, nickname: "blue", member: "123"))
+        #expect(candidate.rowID == "r12")
+        #expect(candidate.verified(by: nil) == nil)
+        #expect(candidate.verified(by: "12") == nil)
+        let identity = PersonalTiming.Identity(verifiedPrimo: candidate.verified(by: "123"))
+        #expect(PersonalTiming.match(in: heat, track: .primo, origin: .standard, links: LiveBoardLinks(), identity: identity) == row)
+        let next = LiveRace(id: "next", name: "", drivers: [row])
+        #expect(PersonalTiming.match(in: next, track: .primo, origin: .standard, links: LiveBoardLinks(), identity: identity) == nil)
+        for other in [LiveDriver(id: "r13", name: "BLUE"), LiveDriver(id: "12", name: "Red")] {
+            let conflict = LiveRace(id: "heat", name: "", drivers: [row, other])
+            #expect(PrimoLiveCandidate(race: conflict, nickname: "Blue", member: "123") == nil)
+        }
+        #expect(PrimoLiveCandidate(race: heat, nickname: nil, member: "123") == nil)
+        #expect(PrimoLiveCandidate(race: heat, nickname: "Blue", member: "") == nil)
+    }
+
     @Test func personalIDsAreScopedToFeedAndClub() {
         let archive = TimingProfileReference(track: .drive, kind: .driver, id: 21)
         let race = LiveRace(name: "Heat", drivers: [LiveDriver(id: "21")])

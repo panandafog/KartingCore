@@ -16,6 +16,35 @@ public struct PrimoLiveDriverReference: Hashable, Sendable {
     }
 }
 
+/// A nickname only identifies which row to ask Apex about. Never use a timing
+/// row ID as an account ID or carry it over to another heat.
+public struct PrimoLiveCandidate: Equatable, Sendable {
+    public let member: String
+    public let rowID: String
+    public let reference: PrimoLiveDriverReference
+
+    public init?(race: LiveRace, nickname: String?, member: String) {
+        guard let raceID = race.id, !raceID.isEmpty,
+              let name = nickname?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !["", "-", "–", "—"].contains(name), member.wholeMatch(of: /[1-9][0-9]{0,17}/) != nil else { return nil }
+        let rows = race.drivers.filter {
+            $0.name?.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame
+        }
+        guard rows.count == 1, let row = rows.first,
+              let reference = PrimoLiveDriverReference(raceID: raceID, driverID: row.id),
+              race.drivers.filter({ PrimoLiveDriverReference(raceID: raceID, driverID: $0.id) == reference }).count == 1 else {
+            return nil
+        }
+        self.member = member
+        self.rowID = row.id
+        self.reference = reference
+    }
+
+    public func verified(by publishedMember: String?) -> PrimoLiveDriverReference? {
+        member == publishedMember ? reference : nil
+    }
+}
+
 public struct DriverDisplayTarget: Sendable {
     private let heat: LiveHeat
     public let raceID: String?

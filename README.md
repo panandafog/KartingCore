@@ -29,7 +29,7 @@ swift test
 
 `PrimoCabinet` defines the Apex Timing member routes and parses sign-in responses, available filters, and ranked pages. A profile link requires a matching member ID and center in the published link. The mobile parsers keep each track and kart category separate, preserve missing sectors, and build lap requests from the published roster. The clients handle passwords, HTTP cookies and session renewal.
 
-`PrimoLiveDetailsRequest` builds the two Apex queries for a selected timing row. `PrimoLiveDriverDetails` reads the lap window, sector splits, pit stops and published member ID. A client must discard responses after a heat change because the server can reuse row IDs.
+`PrimoLiveDetailsRequest` builds the two Apex queries for a selected timing row. `PrimoLiveDriverDetails` reads the lap window, sector splits, pit stops and published member ID. A client must discard responses after a heat change because the server can reuse row IDs. `PrimoLiveCandidate` selects a unique timing row by nickname and confirms participation only when the published member ID matches the signed-in account.
 
 `PrimoArchiveIdentity` finds candidate sessions using the account nickname, best lap and approximate start. It checks the owner's finish against the signed-in classification before linking the drivers. A Best Times search alone cannot confirm a profile.
 
