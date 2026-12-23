@@ -45,8 +45,11 @@ public struct ActivityBoxConnection: Sendable {
         return ActivityBoxCall(url: url, headers: ["X-Fast-AccessToken": accessToken])
     }
 
+    private static let postRoutes: Set<String> = ["login.basicLogin", "person.setProfile", "person.setPicture"]
+
     public static let accountRoutes: Set<String> = [
         "device.token", "login.basicLogin", "person.profileV2", "person.profile", "livetiming.settings",
+        "person.setProfile", "person.setPicture", "person.hasValidMembershipsV2", "inbox.messages",
         "person.picture", "ranking.settingsV2", "ranking.recordsV2",
         "activity-history.list", "activity-history.details", "racestatistics.session", "racestatistics.laps"
     ]
@@ -63,7 +66,7 @@ public struct ActivityBoxConnection: Sendable {
                 guard let name = action.name, let method = action.method, let url = action.url else { continue }
                 let key = feature.name + "." + name
                 guard allowed.contains(key), url.hasSuffix("/{clientKey}"),
-                      !Self.accountRoutes.contains(key) || method == (key == "login.basicLogin" ? "POST" : "GET") else { continue }
+                      !Self.accountRoutes.contains(key) || method == (Self.postRoutes.contains(key) ? "POST" : "GET") else { continue }
                 routes[key] = .init(method: method, url: url)
             }
         }

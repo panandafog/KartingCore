@@ -8,12 +8,12 @@ public struct ActivityBoxCall: Sendable {
     public let body: Data?
 
     init(url: URL, method: String = "GET", headers: [String: String] = [:], body: Data? = nil,
-         accept: String = "application/json") {
+         accept: String = "application/json", contentType: String = "application/json") {
         self.url = url
         self.method = method
         var fields = headers
         fields["Accept"] = accept
-        if body != nil { fields["Content-Type"] = "application/json" }
+        if body != nil { fields["Content-Type"] = contentType }
         self.headers = fields
         self.body = body
     }
@@ -49,7 +49,8 @@ extension ActivityBoxSession {
             guard Self.validHeader(deviceToken) else { throw ActivityBoxAccountError.unavailable }
             headers["X-Fast-DeviceToken"] = deviceToken
         }
-        return ActivityBoxCall(url: url, method: method, headers: headers, body: body, accept: accept)
+        return ActivityBoxCall(url: url, method: method, headers: headers, body: body, accept: accept,
+                               contentType: action == "person.setPicture" ? "application/octet-stream" : "application/json")
     }
 
     static func validVenue(_ venue: String) -> Bool {
