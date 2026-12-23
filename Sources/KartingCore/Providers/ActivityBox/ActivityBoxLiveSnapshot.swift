@@ -108,33 +108,8 @@ public struct ActivityBoxLiveSnapshot: Decodable, Sendable {
             guard stamp > now, (-5400...300).contains(local.timeIntervalSince(now)) else { return nil }
             return local
         }
-        return LiveRace(id: id, name: title, drivers: withIntervals(rows), flag: phase, lastNewLap: lastNewLap,
+        return LiveRace(id: id, name: title, drivers: LiveRace.withIntervals(rows), flag: phase, lastNewLap: lastNewLap,
                         progress: progress, startedAt: startedAt, rankingSlot: slot)
-    }
-
-    private func withIntervals(_ rows: [LiveDriver]) -> [LiveDriver] {
-        guard let leader = rows.first, leader.position == 1, let leaderLaps = leader.laps, leaderLaps > 0 else { return rows }
-        let positions = Dictionary(grouping: rows.compactMap(\.position), by: { $0 })
-        guard positions[1]?.count == 1 else { return rows }
-        var result = rows
-        for index in rows.indices.dropFirst() {
-            let current = rows[index]
-            let previous = rows[index - 1]
-            guard let position = current.position, previous.position == position - 1,
-                  positions[position]?.count == 1, positions[position - 1]?.count == 1,
-                  current.laps == leaderLaps, previous.laps == leaderLaps,
-                  case .milliseconds(let leaderGap) = current.leaderGap else { continue }
-            let previousGap: Int
-            if previous.position == 1, previous.leaderGap == nil {
-                previousGap = 0
-            } else if case .milliseconds(let time) = previous.leaderGap {
-                previousGap = time
-            } else {
-                continue
-            }
-            if leaderGap >= previousGap { result[index].interval = .milliseconds(leaderGap - previousGap) }
-        }
-        return result
     }
 
     private var progress: LiveRace.Progress? {

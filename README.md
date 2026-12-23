@@ -18,7 +18,7 @@ swift test
 
 | Path | Responsibility |
 | --- | --- |
-| [Domain](Sources/KartingCore/Domain) | Tracks, identities, account profiles, race results, rankings, lap trends, and pilot matching |
+| [Domain](Sources/KartingCore/Domain) | Tracks, identities, account profiles, race results, rankings, lap trends, pilot matching, personal race detection, and lap estimates |
 | [Providers](Sources/KartingCore/Providers) | Kart Chrono and public archive parsing, live timing updates, and provider-specific formats |
 | [ActivityBox](Sources/KartingCore/Providers/ActivityBox) | Validated request descriptions, sign-in and license QR formats, session responses, race protocols, and live snapshots |
 | [Resources](Resources) | Club configuration bundled by the iOS and Android builds |

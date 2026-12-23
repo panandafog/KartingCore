@@ -38,8 +38,9 @@ public struct TimingLiveState {
             guard value > 0 || mode == 0 else { return nil }
             return .elapsed(seconds: value / 1000)
         }
+        let rows = sortLiveDrivers(Array(drivers.values), mostLapsFirst: mode == 0)
         return LiveRace(id: heatID.map(String.init), name: name,
-                        drivers: sortLiveDrivers(Array(drivers.values), mostLapsFirst: mode == 0),
+                        drivers: mode == 0 ? LiveRace.withIntervals(rows) : rows,
                         lastNewLap: lastNewLap, progress: progress, lastPassingAt: lastPassingAt,
                         ranking: mode.map { $0 == 0 ? .position : .bestLap }, pitlaneKarts: pitlaneKarts)
     }
