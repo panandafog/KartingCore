@@ -26,6 +26,12 @@ swift test
 
 `PilotIdentity` combines archive and Activity Box favorites within a club. `PilotLink` rejects conflicting IDs. `PilotResultIndex` checks the kart, lap, name, and start time, and `PilotRaceMatch` compares protocols when the start times differ. `LiveBoardLinks` checks the participants on two timing boards before linking a driver to a public profile. Each app owns its HTTP and WebSocket connections, credential storage, and UI.
 
+## Race analytics
+
+- `RacePace` compares drivers by the median of at least two eligible laps. It also reports the mean of the three fastest laps and how many laps finished within 500 ms of the best.
+- `PersonalRaceStats` and `LapSummary` use positive positions and times. Progress periods follow the Moscow calendar.
+- `KartPaceAdjustment` compares the same driver across karts on the same day, layout and source. Each connected group has its own median baseline. Negative percentages indicate a faster pace within that group. Karts without shared evidence remain unranked.
+
 ## Use the package with an app
 
 Each client expects a checkout named `KartingCore` next to its project directory. You only need the client you are working on. A full workspace looks like this.
