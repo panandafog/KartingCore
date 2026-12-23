@@ -21,11 +21,13 @@ swift test
 | [Domain](Sources/KartingCore/Domain) | Tracks, identities, account profiles, race results, rankings, lap trends, pilot matching, personal race detection, lap estimates, and voice announcement triggers |
 | [Providers](Sources/KartingCore/Providers) | Kart Chrono and public archive parsing, live timing updates, and provider-specific formats |
 | [ActivityBox](Sources/KartingCore/Providers/ActivityBox) | Validated request descriptions, sign-in and license QR formats, session responses, race protocols, and live snapshots |
-| [Primo](Sources/KartingCore/Providers/Primo) | Kart-Center history, replay laps and sectors, kart rankings, public record groups, and Apex Timing socket and polling updates |
+| [Primo](Sources/KartingCore/Providers/Primo) | Kart-Center history, replay laps and sectors, kart rankings, public record groups, Apex Timing socket and polling updates, member profiles, and Best Times filters and pages |
 | [Resources](Resources) | Club configuration bundled by the iOS and Android builds |
 | [Tests](Tests/KartingCoreTests) | Offline examples and regression tests |
 
 `PilotIdentity` combines archive and Activity Box favorites within a club. `PilotLink` rejects conflicting IDs. `PilotResultIndex` checks the kart, lap, name, and start time, and `PilotRaceMatch` compares protocols when the start times differ. `LiveBoardLinks` checks the participants on two timing boards before linking a driver to a public profile. Each app owns its HTTP and WebSocket connections, credential storage, and UI.
+
+`PrimoCabinet` defines the Apex Timing member routes and parses sign-in responses, available filters, and ranked pages. A profile link requires a matching member ID and center in the published link. The clients handle passwords, HTTP cookies and session renewal.
 
 ## Race analytics
 
