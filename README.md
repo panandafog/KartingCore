@@ -29,6 +29,8 @@ swift test
 
 `PrimoCabinet` defines the Apex Timing member routes and parses sign-in responses, available filters, and ranked pages. A profile link requires a matching member ID and center in the published link. The mobile parsers keep each track and kart category separate, preserve missing sectors, and build lap requests from the published roster. The clients handle passwords, HTTP cookies and session renewal.
 
+`PrimoArchiveIdentity` finds candidate sessions using the account nickname, best lap and approximate start. It checks the owner's finish against the signed-in classification before linking the drivers. A Best Times search alone cannot confirm a profile.
+
 ## Race analytics
 
 - `RacePace` compares drivers by the median of at least two eligible laps. It also reports the mean of the three fastest laps and how many laps finished within 500 ms of the best.

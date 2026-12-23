@@ -14,7 +14,10 @@ public enum PrimoArchiveParser {
     }
 
     public static func history(_ html: String, before cursor: Int?) throws -> ArchivePage {
-        let sessions = try sessions(html, before: cursor)
+        try history(sessions: sessions(html, before: cursor), before: cursor)
+    }
+
+    public static func history(sessions: [Session], before cursor: Int?) -> ArchivePage {
         let grouped = Dictionary(grouping: sessions, by: \.heat.date)
         var seen = Set<String>()
         let days = sessions.compactMap { session -> RaceDay? in

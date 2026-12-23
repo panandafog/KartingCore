@@ -12,7 +12,7 @@ public struct PrimoPersonalLapDriver: Identifiable, Codable, Sendable {
 }
 
 public struct PrimoProgressSeries: Identifiable, Encodable, Sendable {
-    public struct Point: Identifiable, Encodable, Sendable {
+    public struct Point: Identifiable, Codable, Sendable {
         public let id: String
         public let startedAt: Date?
         public let date: String?

@@ -247,6 +247,10 @@ public extension PrimoMemberProfile {
     // Kart Center publishes no Apex ID. A search result only supplies a candidate.
     func confirms(_ finish: PilotRaceMatch.Finish) -> Bool {
         guard lastBestLap == finish.bestLap else { return false }
+        if let nickname, !nickname.isEmpty,
+           nickname.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(finish.name) != .orderedSame {
+            return false
+        }
         if lastRank.flatMap(Int.init) == finish.position { return true }
         return finish.matchesSequence(lastLaps.map { LapResult(id: $0.number, number: $0.number, time: $0.milliseconds) })
     }
