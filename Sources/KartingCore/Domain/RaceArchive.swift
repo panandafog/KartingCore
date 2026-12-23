@@ -35,9 +35,28 @@ public struct ArchivePage: Sendable {
     public let days: [RaceDay]
     public var nextCursor: Int?
 
-    public init(days: [RaceDay], nextCursor: Int? = nil) {
+    public init(days: [RaceDay], nextCursor: Int? = nil, before cursor: Int? = nil) {
         self.days = days
-        self.nextCursor = nextCursor
+        self.nextCursor = nextCursor.flatMap { next in
+            guard next > 0, cursor.map({ next < $0 }) ?? true else { return nil }
+            return next
+        }
+    }
+
+    /// The boundary heat can appear on both pages. Keep the newer copy.
+    public func appending(to previous: [RaceDay]) -> [RaceDay] {
+        var merged = previous
+        var seen = Set(previous.flatMap(\.heats).map(\.id))
+        for day in days {
+            let heats = day.heats.filter { seen.insert($0.id).inserted }
+            guard !heats.isEmpty else { continue }
+            if let index = merged.indices.last, merged[index].id == day.id {
+                merged[index].heats.append(contentsOf: heats)
+            } else {
+                merged.append(RaceDay(id: day.id, heats: heats))
+            }
+        }
+        return merged
     }
 }
 
@@ -78,13 +97,6 @@ public enum DataSource: Hashable, Sendable {
 }
 
 extension RaceTrack {
-    public var archiveDataSource: DataSource {
-        switch self {
-        case .drive: .kartChronoArchive
-        case .primo: .kartCenterArchive
-        default: .publicArchive
-        }
-    }
-
-    public var publicCatalogSource: DataSource { self == .primo ? .kartCenterArchive : .publicArchive }
+    public var archiveDataSource: DataSource { historyArchive.source }
+    public var publicCatalogSource: DataSource { catalogArchive.source }
 }

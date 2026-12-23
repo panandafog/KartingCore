@@ -1,7 +1,7 @@
 import Foundation
 
 public enum TimingArchiveParser {
-    public static let baseURL = URL(string: "https://timing.batyrshin.name/tracks/")!
+    public static let baseURL = URL(string: TimingRoutes.publicOrigin + "/tracks/")!
 
     public static func historyURL(for track: RaceTrack, before cursor: Int?) -> URL {
         var url = archiveURL(for: track)
@@ -73,10 +73,7 @@ public enum TimingArchiveParser {
         guard !populatedDays.isEmpty || days.isEmpty else { throw ArchiveError.format }
         let nextLink = #"(?is)start_time=(\d+)[^"']*["'][^>]*>\s*<b>\s*Next\s*</b>"#
         let next = ArchiveHTML.firstCapture(nextLink, in: html).flatMap { Int($0) }
-        return ArchivePage(days: populatedDays, nextCursor: next.flatMap { value in
-            if let cursor, value >= cursor { return nil }
-            return value
-        })
+        return ArchivePage(days: populatedDays, nextCursor: next, before: cursor)
     }
 
     public static func listedDrivers(on track: RaceTrack, in html: String, url: URL) -> [Int: Set<TimingProfileReference>] {

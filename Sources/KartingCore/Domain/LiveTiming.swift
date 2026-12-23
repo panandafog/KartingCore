@@ -152,13 +152,26 @@ public struct LiveRace: Equatable, Sendable {
         return lastNewLap.map { TimingUpdate(date: $0, label: "Круг получен") }
     }
 
+    /// A reported race phase and the age of its timing are independent.
+    public var timingExpiresAt: Date? {
+        switch flag {
+        case nil, .running, .warmup, .snapshot: latestTiming?.date.addingTimeInterval(180)
+        case .waiting, .paused, .stopped, .finished: nil
+        }
+    }
+
+    public func timingIsStale(at now: Date) -> Bool {
+        timingExpiresAt.map { now >= $0 } ?? false
+    }
+
     public func phase(at now: Date) -> Phase {
         if let flag { return flag }
-        if let age = latestTiming.map({ now.timeIntervalSince($0.date) }), (-5..<180).contains(age) { return .running }
+        if let date = latestTiming?.date, now.timeIntervalSince(date) >= -5, !timingIsStale(at: now) { return .running }
         return drivers.isEmpty ? .waiting : .snapshot
     }
 
     public func supportsLapProgress(at now: Date) -> Bool {
+        guard !timingIsStale(at: now) else { return false }
         let phase = phase(at: now)
         return phase == .running || (phase == .snapshot && latestTiming == nil && drivers.contains { $0.currentLapTime != nil })
     }
