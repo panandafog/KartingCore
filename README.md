@@ -12,6 +12,8 @@ The package uses Swift 6 and Foundation. Its tests use local fixtures and run in
 swift test
 ```
 
+[GitHub Actions](.github/workflows/tests.yml) runs the same offline tests on a hosted macOS runner for pushes to `main` and `feature/**`, and for pull requests into `main`. The client repositories check integration with Xcode and the Android JNI bridge separately.
+
 ## Where the code lives
 
 | Path | Responsibility |
