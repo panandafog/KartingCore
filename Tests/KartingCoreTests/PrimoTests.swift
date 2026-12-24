@@ -45,6 +45,20 @@ struct PrimoTests {
         #expect(missing.drivers.first?.bestLap == "29.030")
     }
 
+    @Test func finalSectorsStaySeparateFromSparseReplaySectors() throws {
+        let html = "<h1>Race</h1>" + header + """
+        <h2>Final classification</h2><div><table>
+        <tr><th>Driver</th><th>Kart</th><th>Best lap</th><th>S5</th><th>S4</th></tr>
+        <tr><td>A</td><td>12</td><td>29.030</td><td>5.710</td><td>6.021</td></tr></table></div>
+        """
+        let replay = #"{"frames":[{"rows":[{"driver":"A","kart_no":"12","laps":2,"last_lap":"29.030","s5":"5.900"}]}]}"#
+        let heat = try PrimoArchiveParser.results(html, id: 18, replay: Data(replay.utf8))
+        let driver = try #require(heat.drivers.first)
+        #expect(driver.facts.map(\.label) == ["S4", "S5"])
+        #expect(driver.facts.map(\.value) == ["6.021", "5.710"])
+        #expect(driver.lapResults.first?.sectors == [nil, nil, nil, nil, 5900])
+    }
+
     @Test func recordGroupsPreserveSourceAndCategory() throws {
         let widget = """
         <section class="slide"><h2>Monthly</h2><span class="kart_chip">KID</span>
