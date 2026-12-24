@@ -41,33 +41,22 @@ swift test
 
 ## Use the package with an app
 
-Each client expects a checkout named `KartingCore` next to its project directory. You only need the client you are working on. A full workspace looks like this.
+Each client chooses a published release independently. SwiftPM resolves the exact version from GitHub and records its commit in the client's `Package.resolved`. A separate checkout of this repository is only needed to work on the package.
 
-```text
-workspace/
-├── KartingCore/
-├── KartingSPb/
-└── KartingSPb-Android/
-```
+| Client | Version selection | Integration |
+| --- | --- | --- |
+| [iOS](https://github.com/panandafog/KartingSPb) | `project.yml` and the generated Xcode project | Xcode links KartingCore. For 0.14.0 the app copies the venue configuration at update time and verifies it in CI. |
+| [Android](https://github.com/panandafog/KartingSPb-Android) | `core/Package.swift` | Host tests use SwiftPM. Gradle builds the ARM64 JNI library and packages venue data from the same resolved checkout. |
 
-| Client | How it consumes KartingCore |
-| --- | --- |
-| [iOS](https://github.com/panandafog/KartingSPb) | Xcode loads the local Swift package. The iOS test workflow fetches a specific core commit. |
-| [Android](https://github.com/panandafog/KartingSPb-Android) | Host tests use SwiftPM. The APK build compiles the same Swift sources for ARM64 and links them into the Android JNI library. |
+The 0.14.0 and earlier versions are available as [Git tags](https://github.com/panandafog/KartingCore/tags). On the development branch, SwiftPM also bundles the configuration for clients that call `ActivityBoxVenue.bundled(for:)`.
 
-Both builds bundle [ActivityBoxVenues.json](Resources/ActivityBoxVenues.json) directly. Check the client README for the compatible package tag and toolchain. A local edit in this checkout affects every client that points to it.
+## Releases
 
-## Changing a shared API
+Use stable semantic versions without a leading `v`. Use a patch for fixes, a minor version for new functionality and a major version for breaking changes. During 0.x development, use a minor version for breaking changes and document the migration. Never move a published tag.
 
-1. Start a branch from `main`. If you used the app README’s shallow clone command, you may only have a release tag. With a clean working tree, fetch `main` and branch from the fetched commit.
+1. Merge the package change into `main` with offline tests. Run `swift test` locally.
+2. Open [Release KartingCore](https://github.com/panandafog/KartingCore/actions/workflows/release.yml) on `main`. Enter a new `X.Y.Z` and release notes covering compatibility and any migration steps.
+3. The workflow checks the version, runs the test suite, builds in release mode and creates a [GitHub Release](https://github.com/panandafog/KartingCore/releases) at the tested commit. A newer commit on `main` requires a fresh run.
+4. Update each client separately when ready. Follow its README to change the exact version, regenerate the lockfile, inspect the resolved commit and run the integration checks before merging. Publishing a package does not update or release either app.
 
-   ```sh
-   git fetch origin main
-   git switch -c feature/my-change FETCH_HEAD
-   ```
-
-2. Add a fixture for the behavior and run `swift test`.
-3. Build the affected clients against the same checkout. Check the Android bridge when changing a model, identifier, or response format.
-4. Link changes across repositories. Once a compatible core revision is published, update the clients that depend on it, including the iOS CI pin and setup instructions.
-
-See [AGENTS.md](AGENTS.md) for provider-specific conventions and client verification commands.
+See [AGENTS.md](AGENTS.md) for provider conventions and verification commands.

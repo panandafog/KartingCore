@@ -1,0 +1,78 @@
+name: Release KartingCore
+run-name: KartingCore ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Stable version (X.Y.Z, without a v prefix)'
+        type: string
+        required: true
+      notes:
+        description: 'Changes, compatibility and any migration steps for the apps'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karting-core-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'panandafog/KartingCore' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a new stable version
+        env:
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          version = os.environ["VERSION"]
+          stable = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+          if not stable.fullmatch(version) or not os.environ["NOTES"].strip():
+              raise SystemExit("Provide a stable X.Y.Z version and release notes.")
+          tags = subprocess.check_output(["git", "tag"], text=True).splitlines()
+          def parts(tag):
+              return tuple(map(int, tag.split(".")))
+          if any(parts(tag) >= parts(version) for tag in tags if stable.fullmatch(tag)):
+              raise SystemExit("Choose a version newer than all existing releases.")
+          PY
+      - run: swift test
+      - run: swift build -c release
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the tested revision and publish release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "main has changed. Start another run." >&2
+            exit 1
+          fi
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$VERSION" <<< "$tags"; then
+            echo "This tag already exists." >&2
+            exit 1
+          fi
+          gh release create "$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "KartingCore $VERSION" --notes "$NOTES" --latest | tee -a "$GITHUB_STEP_SUMMARY"

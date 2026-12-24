@@ -19,6 +19,16 @@ struct AuthorizationTests {
         try ActivityBoxConnection(host: "mobile-api1.sms-timing.com", venue: venue, accessToken: "fixture")
     }
 
+    @Test func bundledVenueConfiguration() throws {
+        for id in ["premium", "narvskaya", "pulkovo", "revo"] {
+            let venue = try ActivityBoxVenue.bundled(for: id)
+            #expect(try venue.connectionCall().url.scheme == "https")
+        }
+        #expect(throws: ActivityBoxAccountError.unavailable) {
+            try ActivityBoxVenue.bundled(for: "unknown")
+        }
+    }
+
     @Test func validateDiscoveryAndDevice() throws {
         let data = Data(#"{"venue":"test","server":"backend.sms-timing.com","message":"a+b"}"#.utf8)
         let venue = try JSONDecoder().decode(ActivityBoxVenue.self, from: data)

@@ -5,6 +5,17 @@ public struct ActivityBoxVenue: Decodable, Sendable {
     private let server: String
     private let message: String
 
+    #if SWIFT_PACKAGE
+    /// The Android device bridge packages the same file as an Android asset.
+    public static func bundled(for trackID: String) throws -> Self {
+        guard let url = Bundle.module.url(forResource: "ActivityBoxVenues", withExtension: "json"),
+              let venue = try JSONDecoder().decode([String: Self].self, from: Data(contentsOf: url))[trackID] else {
+            throw ActivityBoxAccountError.unavailable
+        }
+        return venue
+    }
+    #endif
+
     public func connectionCall() throws -> ActivityBoxCall {
         guard ["backend-ru.sms-timing.com", "backend.sms-timing.com"].contains(server),
               ActivityBoxSession.validVenue(venue), !message.isEmpty else { throw ActivityBoxAccountError.unavailable }
