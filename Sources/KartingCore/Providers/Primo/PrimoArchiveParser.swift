@@ -136,7 +136,7 @@ public enum PrimoArchiveParser {
             }
             guard let name = value("Driver") else { return nil }
             let kart = value("Kart")
-            let facts = ["S1", "S2", "S3", "Last lap", "Interval"].compactMap { column -> ResultFact? in
+            let facts = ["S1", "S2", "S3", "S4", "S5", "Last lap", "Interval"].compactMap { column -> ResultFact? in
                 guard let text = value(column) else { return nil }
                 let label = ["Last lap": "Последний круг", "Interval": "Интервал"][column] ?? column
                 return ResultFact(label: label, value: text)
@@ -162,6 +162,8 @@ private extension PrimoArchiveParser {
             let s1: String?
             let s2: String?
             let s3: String?
+            let s4: String?
+            let s5: String?
             let lastLap: String?
             let laps: Int?
             let gap: String?
@@ -178,9 +180,12 @@ private extension PrimoArchiveParser {
                           let time = ArchiveTime.milliseconds(row.lastLap) else { continue }
                     let key = DriverKey(name: name, kart: row.kartNo)
                     guard laps[key]?[number] == nil else { continue }
+                    var sectors = [row.s1, row.s2, row.s3]
+                    if row.s4 != nil || row.s5 != nil { sectors.append(row.s4) }
+                    if let s5 = row.s5 { sectors.append(s5) }
                     laps[key, default: [:]][number] = LapResult(
                         id: number, number: number, time: time, position: row.position.map(String.init), gap: row.gap,
-                        interval: row.interval, sectors: [row.s1, row.s2, row.s3].map(ArchiveTime.milliseconds)
+                        interval: row.interval, sectors: sectors.map(ArchiveTime.milliseconds)
                     )
                 }
             }
