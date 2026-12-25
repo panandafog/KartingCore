@@ -20,6 +20,7 @@ extension ActivityBoxSession {
         var result = self
         result.deviceToken = token
         result.deviceKind = device
+        result.fallbackTag = UUID()
         return result
     }
 
@@ -42,8 +43,17 @@ extension ActivityBoxSession {
         case code(String)
     }
 
+    private var fallbackTagValue: String { (fallbackTag ?? UUID()).uuidString.lowercased() }
+
+    public var raceLicenseQuery: [URLQueryItem] {
+        [URLQueryItem(name: "fallbackTag", value: fallbackTagValue)]
+    }
+
     public func loginCall(_ login: Login) throws -> ActivityBoxCall {
-        struct Input: Encodable { let userInput: String }
+        struct Input: Encodable {
+            let userInput: String
+            let fallbackTag: String
+        }
         guard deviceToken != nil else { throw ActivityBoxAccountError.signInRequired }
         let query: URLQueryItem
         let input: String
@@ -56,7 +66,8 @@ extension ActivityBoxSession {
             input = try Self.normalizedCode(code)
             query = .init(name: "defaultTemplate", value: "true")
         }
-        return try call("login.basicLogin", method: "POST", query: [query], body: JSONEncoder().encode(Input(userInput: input)))
+        let body = Input(userInput: input, fallbackTag: fallbackTagValue)
+        return try call("login.basicLogin", method: "POST", query: [query], body: JSONEncoder().encode(body))
     }
 
     public static func verifyCodeRequest(_ data: Data) throws {
@@ -78,20 +89,48 @@ extension ActivityBoxSession {
             result.signInAddress = previous?.signInAddress
             result.scannedCode = try Self.normalizedCode(code)
         }
-        result.raceLicenseTag = confirmation.tag.flatMap { Self.validRaceLicenseTag($0) ? $0 : nil }
+        result.setLicenseTag(confirmation.tag, loginCode: confirmation.loginCode, credential: code)
         return result
+    }
+
+    private mutating func setLicenseTag(_ tag: String?, loginCode: String?, credential: String?) {
+        guard let tag, Self.validRaceLicenseTag(tag),
+              tag.lowercased() != loginCode?.lowercased(),
+              tag.lowercased() != credential?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            raceLicenseTag = nil
+            shortTagConfirmed = nil
+            return
+        }
+        raceLicenseTag = tag
+        shortTagConfirmed = UUID(uuidString: tag) == nil ? true : nil
+        fallbackTag = nil
+    }
+
+    public mutating func recoverRaceLicense(from status: RaceLicenseStatus, code: String? = nil) -> Bool {
+        guard deviceToken != nil, raceLicenseQR == nil, let tag = status.verifiedTag else { return false }
+        setLicenseTag(tag, loginCode: status.loginCode, credential: scannedCode ?? code)
+        return raceLicenseQR != nil
+    }
+
+    public mutating func copyRaceLicense(from current: Self) {
+        guard matchesAuthorization(current) else { return }
+        raceLicenseTag = current.raceLicenseTag
+        shortTagConfirmed = current.shortTagConfirmed
+        fallbackTag = current.fallbackTag
     }
 
     private struct Confirmation: Decodable {
         let loggedIn: Bool
         let tag: String?
+        let loginCode: String?
 
-        private enum CodingKeys: String, CodingKey { case loggedIn, tag }
+        private enum CodingKeys: String, CodingKey { case loggedIn, tag, loginCode }
 
         init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             loggedIn = try values.decode(Bool.self, forKey: .loggedIn)
             tag = try? values.decode(String.self, forKey: .tag)
+            loginCode = try? values.decode(String.self, forKey: .loginCode)
         }
     }
 }
@@ -100,6 +139,7 @@ extension ActivityBoxSession {
     public struct RaceLicenseStatus: Decodable {
         let hasPerson: Bool
         private let tag: String?
+        fileprivate let loginCode: String?
 
         public var verifiedTag: String? {
             guard hasPerson, let tag, ActivityBoxSession.validRaceLicenseTag(tag) else { return nil }
