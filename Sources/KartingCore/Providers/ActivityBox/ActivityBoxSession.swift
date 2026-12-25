@@ -29,7 +29,12 @@ public struct ActivityBoxSession: Codable, Equatable, Sendable {
     public var deviceToken: String?
     public var authorizationID: UUID?
     public var signInAddress: SignInAddress?
+    // The email challenge and confirmation must use the same fallback, even across a JNI round trip.
+    // The fallback is a request parameter, never proof of a valid license.
+    var fallbackTag: UUID?
     public var raceLicenseTag: String?
+    // Older clients saved the login code as the tag. A cached UUID remains usable offline.
+    var shortTagConfirmed: Bool?
     // QR logins have no verified email. Keep their code scoped to this session only.
     public var scannedCode: String?
     public var deviceKind: ActivityBoxDeviceKind?
@@ -61,6 +66,7 @@ public struct ActivityBoxSession: Codable, Equatable, Sendable {
 
     public var raceLicenseQR: String? {
         guard deviceToken != nil, let raceLicenseTag, Self.validRaceLicenseTag(raceLicenseTag),
+              shortTagConfirmed == true || UUID(uuidString: raceLicenseTag) != nil,
               venue.range(of: #"\A[a-z0-9]+\z"#, options: .regularExpression) != nil else { return nil }
         return "https://smstim.in?[\"\(venue)\",\"\(raceLicenseTag)\"]"
     }
