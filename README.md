@@ -25,7 +25,9 @@ swift test
 | [Resources](Resources) | Club configuration bundled by the iOS and Android builds |
 | [Tests](Tests/KartingCoreTests) | Offline examples and regression tests |
 
-`PilotIdentity` combines archive and Activity Box favorites within a club. `PilotLink` rejects conflicting IDs. `PilotResultIndex` checks the kart, lap, name, and start time, and `PilotRaceMatch` compares protocols when the start times differ. `LiveBoardLinks` checks the participants on two timing boards before linking a driver to a public profile. Each app owns its HTTP and WebSocket connections, credential storage, and UI.
+`PilotIdentity` combines archive and Activity Box favorites within a club. `PilotLink` rejects conflicting IDs. `PilotResultIndex` checks the kart, lap, name, and start time, and `PilotRaceMatch` compares protocols when the start times differ. `LiveBoardLinks` checks the participants on two timing boards before linking a driver to a public profile. `PilotLookup` orders related personal races, six preceding 15-minute slots and shared archive visits. Both clients use `next` to decide whether to fetch another protocol, query a ranking window or stop. Only an unambiguous archive row with a matching lap, kart, historical alias and time window can confirm a historical link.
+
+Each app owns its HTTP and WebSocket connections, credential storage, and UI.
 
 `PrimoCabinet` defines the Apex Timing member routes and parses sign-in responses, available filters, and ranked pages. A profile link requires a matching member ID and center in the published link. The mobile parsers keep each track and kart category separate, preserve missing sectors, and build lap requests from the published roster. The clients handle passwords, HTTP cookies and session renewal.
 
