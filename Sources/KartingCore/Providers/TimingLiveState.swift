@@ -53,12 +53,16 @@ public struct TimingLiveState {
         if let kart = update.stint?.kart ?? update.number, kart > 0 { row.kart = String(kart) }
         if let stint = update.stint { row.stint = Self.mergeStint(stint, previous: row.stint) }
 
-        let laps = (update.laps ?? []).compactMap { $0 }.filter { $0.number > 0 && ($0.time ?? 0) > 0 }
+        // A frame may contain a correction. Use the same reading for the clock, gap, best and history.
+        var laps: [Int: Lap] = [:]
+        for case let lap? in update.laps ?? [] where lap.number > 0 && (lap.time ?? 0) > 0 {
+            laps[lap.number] = lap
+        }
         updateLaps(laps, for: &row, newLapDate: isSnapshot ? nil : now)
         if row.position == 1 || mode != 0 { row.leaderGap = nil }
         if let best = update.bestTime, best > 0 {
             row.bestLap = best
-        } else if let best = laps.compactMap(\.time).min() {
+        } else if let best = laps.values.compactMap(\.time).min() {
             row.bestLap = min(row.bestLap ?? best, best)
         }
         drivers[id] = row
@@ -73,17 +77,18 @@ public struct TimingLiveState {
         return result
     }
 
-    private mutating func updateLaps(_ laps: [Lap], for row: inout LiveDriver, newLapDate: Date?) {
-        guard let latest = laps.max(by: { $0.number < $1.number }) else { return }
+    private mutating func updateLaps(_ laps: [Int: Lap], for row: inout LiveDriver, newLapDate: Date?) {
+        guard let latest = laps.values.max(by: { $0.number < $1.number }) else { return }
+        let current = max(latest.number, row.laps ?? 0)
         var times = recentLapTimes[row.id] ?? [:]
-        for lap in laps { times[lap.number] = lap.time }
-        let recent = times.sorted { $0.key > $1.key }.prefix(3)
-        recentLapTimes[row.id] = Dictionary(uniqueKeysWithValues: recent.map { ($0.key, $0.value) })
-        let previous = recent.dropFirst().map { $0.value }
-        row.previousLap = previous.first
-        row.lapBeforePrevious = previous.count == 2 ? previous[1] : nil
+        for number in (current - 2)...current {
+            if let time = laps[number]?.time { times[number] = time }
+        }
+        recentLapTimes[row.id] = times.filter { $0.key >= current - 2 }
+        row.previousLap = times[current - 1]
+        row.lapBeforePrevious = times[current - 2]
 
-        if let date = laps.compactMap({ liveTimestamp($0.receivedAt) }).max() {
+        if let date = laps.values.compactMap({ liveTimestamp($0.receivedAt) }).max() {
             lastPassingAt = max(lastPassingAt ?? date, date)
         }
         guard latest.number >= (row.laps ?? 0) else { return }

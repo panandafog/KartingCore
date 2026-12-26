@@ -36,6 +36,23 @@ struct ActivityBoxTests {
         #expect(PilotRaceMatch.resolve(finishes, in: [[driver]], on: .revo, alignedStarts: [0]).count == 1)
     }
 
+    @Test func reusingADriverSlotDoesNotTransferLapProgressOrKartSamples() throws {
+        let now = Date(timeIntervalSince1970: 100)
+        func snapshot(_ person: Int, laps: Int) throws -> ActivityBoxLiveSnapshot {
+            let frame = #"{"S":1,"T":1,"D":[{"D":12,"N":"A","K":"4","T":33012,"L":\#(laps),"personId":\#(person)}]}"#
+            return try #require(ActivityBoxLiveSnapshot.decode(Data(frame.utf8)))
+        }
+        let first = try snapshot(100, laps: 1)
+        let second = try snapshot(100, laps: 2)
+        let current = second.race(at: now, previous: first.race(at: now))
+        #expect(current.drivers.first?.lapStartedAt == now)
+        let replacement = try snapshot(200, laps: 3)
+        let next = replacement.race(at: now.addingTimeInterval(30), previous: current)
+        #expect(next.drivers.first?.lapStartedAt == nil)
+        #expect(next.lastNewLap == now)
+        #expect(replacement.kartSamples(after: second) == nil)
+    }
+
     @Test func isolatedTimingAndFreshLinks() throws {
         let now = Date(timeIntervalSince1970: 100)
         let raw = Data(#"{"S":1,"T":1,"D":[{"D":12,"N":"A","P":1,"K":"4","T":33012,"B":33012,"L":1}]}"#.utf8)
