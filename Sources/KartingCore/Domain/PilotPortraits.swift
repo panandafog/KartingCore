@@ -6,8 +6,7 @@ public struct ActivityBoxRacePortraits: Sendable {
         let bestLap: Int
 
         init?(name: String?, bestLap: Int?) {
-            guard let alias = name?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-                  !alias.isEmpty, alias != "без имени", alias != "-", alias != "—",
+            guard let alias = PilotLookup.alias(name),
                   let bestLap, bestLap > 0 else { return nil }
             self.alias = alias
             self.bestLap = bestLap
@@ -52,6 +51,10 @@ public struct ActivityBoxRacePortraits: Sendable {
             }
         }
         Self.addCorroboratedMatches(roster: roster, candidates: candidates, to: &index)
+        // An identical finish cannot distinguish two drivers in the same grid.
+        for (key, rows) in Dictionary(grouping: roster, by: { $0 }) where rows.count > 1 {
+            index[key] = nil
+        }
         matches = index
     }
 
@@ -78,9 +81,13 @@ public struct ActivityBoxRacePortraits: Sendable {
     }
 
     public func pilot(name: String, kart: String?, bestLap: Int?) -> ActivityBoxFavoritePilot? {
-        guard let lap = LapKey(name: name, bestLap: bestLap),
-              let candidates = matches[ResultKey(lap: lap, kart: ActivityBoxKartRecord.kartNumber(kart))],
-              let id = candidates.first ?? nil, candidates.allSatisfy({ $0 == id }) else { return nil }
+        pilot(name: name, nickname: nil, kart: kart, bestLap: bestLap)
+    }
+
+    public func pilot(name: String, nickname: String?, kart: String?, bestLap: Int?) -> ActivityBoxFavoritePilot? {
+        let keys = Set([name, nickname].compactMap { LapKey(name: $0, bestLap: bestLap) })
+        let candidates = keys.flatMap { matches[ResultKey(lap: $0, kart: ActivityBoxKartRecord.kartNumber(kart))] ?? [] }
+        guard let id = candidates.first ?? nil, candidates.allSatisfy({ $0 == id }) else { return nil }
         return ActivityBoxFavoritePilot(track: track, id: id, name: name)
     }
 }
