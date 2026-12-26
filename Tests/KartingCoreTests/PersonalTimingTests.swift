@@ -3,6 +3,39 @@ import KartingCore
 import Testing
 
 struct PersonalTimingTests {
+    @Test func lapCorrectionsUseTheLastValidReadingForEachLap() throws {
+        var feed = TimingLiveState(track: .premium)
+        let now = Date(timeIntervalSince1970: 100)
+        let frame = """
+        {"id":20,"mode":0,"drivers":[{"driver":{"id":1},"position":2,"laps":[
+        {"number":1,"time":33000},{"number":3,"time":30000,"gapTime":500},
+        {"number":2,"time":32000},{"number":3,"time":31500,"gapTime":750},null]}]}
+        """
+        let initial = feed.apply(frame, now: now)
+        let row = try #require(initial?.drivers.first)
+        #expect(row.lastLap == 31500 && row.bestLap == 31500)
+        #expect(row.leaderGap == .milliseconds(750))
+        #expect(row.previousLap == 32000 && row.lapBeforePrevious == 33000)
+        let patch = #"{"id":20,"drivers":[{"driver":{"id":1},"laps":[{"number":4,"time":32500}]}]}"#
+        let next = feed.apply(patch, now: now)
+        #expect(next?.drivers.first?.previousLap == row.lastLap)
+    }
+
+    @Test func missingLapsAreNotSubstitutedWithOlderOnes() {
+        var feed = TimingLiveState(track: .drive)
+        let frame = """
+        {"id":8,"drivers":[{"driver":{"id":3},"laps":[{"number":1,"time":31234},{"number":4,"time":31000}]}]}
+        """
+        let start = feed.apply(frame, now: .now)
+        #expect(start?.drivers.first?.previousLap == nil)
+        let patch = #"{"id":8,"drivers":[{"driver":{"id":3},"laps":[{"number":3,"time":31500}]}]}"#
+        let next = feed.apply(patch, now: .now)
+        #expect(next?.drivers.first?.lastLap == 31000)
+        #expect(next?.drivers.first?.previousLap == 31500)
+        #expect(next?.drivers.first?.lapBeforePrevious == nil)
+        #expect(next?.lastNewLap == nil)
+    }
+
     @Test func primoRequiresUniqueRowAndPublishedMemberInThisHeat() throws {
         let row = LiveDriver(id: "r12", name: "  Blue ")
         let heat = LiveRace(id: "heat", name: "", drivers: [row])

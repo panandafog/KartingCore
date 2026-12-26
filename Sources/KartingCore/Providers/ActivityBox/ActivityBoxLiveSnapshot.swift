@@ -47,7 +47,8 @@ public struct ActivityBoxLiveSnapshot: Decodable, Sendable {
         let current = driversByID
         var lapsByKart: [String: Int] = [:]
         for (id, driver) in current {
-            guard let before = earlier[id], let count = driver.laps, count > 0, before.laps == count - 1,
+            guard let before = earlier[id], Self.samePilot(before.personId?.value, driver.personId?.value),
+                  let count = driver.laps, count > 0, before.laps == count - 1,
                   let kart = ActivityBoxKartRecord.kartNumber(driver.kart), kart == ActivityBoxKartRecord.kartNumber(before.kart),
                   let time = driver.lastLap, time > 0 else { continue }
             lapsByKart[kart] = min(lapsByKart[kart] ?? time, time)
@@ -81,20 +82,8 @@ public struct ActivityBoxLiveSnapshot: Decodable, Sendable {
         var rows = sortLiveDrivers((drivers ?? []).enumerated().map { $0.element.result(index: $0.offset) }.filter {
             seen.insert($0.id).inserted
         })
-        if phase == .running, let previous, previous.id == id, previous.flag == .running {
-            let earlier = Dictionary(previous.drivers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            for index in rows.indices {
-                let row = rows[index]
-                guard !row.id.hasPrefix("kart:"), let before = earlier[row.id],
-                      let laps = row.laps, let previousLaps = before.laps else { continue }
-                if laps == previousLaps {
-                    rows[index].lapStartedAt = before.lapStartedAt
-                } else if laps > previousLaps, row.lastLap != nil {
-                    rows[index].lapStartedAt = now
-                }
-            }
-        }
-        let lastNewLap = previous?.id == id ? lastLap(in: rows, previous: previous, at: now) : nil
+        let lastNewLap = previous?.id == id
+            ? Self.updateProgress(in: &rows, previous: previous, phase: phase, at: now) : nil
         let startedAt = startTimestamp.flatMap { timestamp -> Date? in
             guard timestamp > 0 else { return nil }
             let date = Date(timeIntervalSince1970: Double(timestamp))
@@ -122,14 +111,30 @@ public struct ActivityBoxLiveSnapshot: Decodable, Sendable {
         }
     }
 
-    private func lastLap(in rows: [LiveDriver], previous: LiveRace?, at now: Date) -> Date? {
+    private static func samePilot(_ before: String?, _ current: String?) -> Bool {
+        // A missing person ID is common. Two different known IDs rule out continuity.
+        before == nil || current == nil || before == current
+    }
+
+    private static func updateProgress(in rows: inout [LiveDriver], previous: LiveRace?,
+                                       phase: LiveRace.Phase, at now: Date) -> Date? {
         guard let previous else { return nil }
-        let counts = previous.drivers.reduce(into: [String: Int]()) { $0[$1.id] = $1.laps }
-        let newLap = rows.contains { row in
-            guard let before = counts[row.id], let laps = row.laps else { return false }
-            return laps > before
+        let earlier = Dictionary(previous.drivers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var lastNewLap = previous.lastNewLap
+        for index in rows.indices {
+            let row = rows[index]
+            guard let before = earlier[row.id], samePilot(before.activityBoxPersonID, row.activityBoxPersonID),
+                  let laps = row.laps, let previousLaps = before.laps else { continue }
+            if laps > previousLaps { lastNewLap = now }
+            guard phase == .running, previous.flag == .running, !row.id.hasPrefix("kart:"),
+                  row.kart == before.kart else { continue }
+            if laps == previousLaps {
+                rows[index].lapStartedAt = before.lapStartedAt
+            } else if laps > previousLaps, row.lastLap != nil {
+                rows[index].lapStartedAt = now
+            }
         }
-        return newLap ? now : previous.lastNewLap
+        return lastNewLap
     }
 
     private enum CodingKeys: String, CodingKey {

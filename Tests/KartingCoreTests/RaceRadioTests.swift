@@ -44,6 +44,24 @@ struct RaceRadioTests {
         #expect(next(7, .running, 95) == nil)
     }
 
+    @Test func partialFramesCannotEraseTheLastConfirmedCrossing() {
+        var radio = RaceRadio()
+        func next(_ row: LiveDriver, _ seconds: Double) -> RaceRadio.Cue? {
+            radio.next(driver: row, phase: .running, remaining: nil, at: time.addingTimeInterval(seconds))
+        }
+        let tick = time.addingTimeInterval(31)
+        #expect(next(LiveDriver(id: "a", laps: 2, lastLap: 32000, lapStartedAt: time), 0) == nil)
+        #expect(next(LiveDriver(id: "a", lapStartedAt: tick), 31) == nil)
+        let confirmed = LiveDriver(id: "a", laps: 3, lastLap: 31000, lapStartedAt: tick)
+        #expect(next(confirmed, 32)?.previous == 32000)
+        #expect(next(confirmed, 33) == nil)
+
+        radio = RaceRadio()
+        #expect(next(LiveDriver(id: "a", lapStartedAt: time), 0) == nil)
+        #expect(next(LiveDriver(id: "a"), 1) == nil)
+        #expect(next(LiveDriver(id: "a", lapStartedAt: tick), 31) != nil)
+    }
+
     @Test func fallbackToPassingAndIgnoreAlreadyFinishedBoard() {
         var radio = RaceRadio()
         var row = LiveDriver(id: "b", lapStartedAt: time)

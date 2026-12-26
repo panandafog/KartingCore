@@ -25,8 +25,15 @@ public struct RaceRadio: Codable, Sendable {
         let stamp = now.timeIntervalSince1970
         if let received, stamp < received { return nil }
         let start = driver.lapStartedAt?.timeIntervalSince1970
-        if let received, stamp - received < 90, phase != .finished,
-           let laps, let count = driver.laps, count < laps { return nil }
+        let fresh = received.map { stamp - $0 < 90 } ?? false
+        if fresh, phase != .finished {
+            // A partial frame must not switch a counted race to timestamp-only detection.
+            if let laps {
+                guard let count = driver.laps, count >= laps else { return nil }
+            } else if passing != nil, driver.laps == nil, start == nil {
+                return nil
+            }
+        }
         defer {
             received = stamp
             laps = driver.laps
@@ -34,7 +41,7 @@ public struct RaceRadio: Codable, Sendable {
             last = driver.lastLap
             best = driver.bestLap
         }
-        guard let received, stamp - received < 90 else {
+        guard fresh else {
             crossings = 0
             finished = phase == .finished
             warnedLaps = []
