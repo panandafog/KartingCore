@@ -61,13 +61,27 @@ Peers share at least three eligible heats on at least two days and at least 20% 
 
 For each peer, compare same-driver daily log time ratios in the same source, known layout and driving order. Exclude ambiguous multi-kart heats, overlapping stints and absolute log gaps above 0.08. Each window uses the median per driver and then across drivers. The change is the median across matched strata per peer, then across peers, converted back to a relative percentage. It requires three peers, five drivers and two days per window. Drivers may differ between windows. Negative means faster relative to those peers. Agreement counts peers with the same direction. This is descriptive and cannot identify maintenance or predict future pace.
 
+### Experimental kart swaps and rotations
+
+Call `KartPaceAdjustment.crossovers(samples:)` only for an opt-in historical analysis. Supply all available results for one club. It groups by source and Moscow day and checks the layout, start time and assignments within each heat. Missing layouts only match other missing layouts. Duplicate laps for one assignment use its best time. A driver on multiple karts, a kart with multiple drivers, or conflicting timestamps invalidate the heat. Anonymous or absent results in the upstream collection can limit what the analysis detects.
+
+- A complete rotation requires N consecutive observed heats with the same N drivers and N karts (N ≥ 3). Every driver must use every kart exactly once. Starts must be at most 45 minutes apart. The search advances one heat after a failed candidate, so a preceding qualifying heat does not mask a complete series.
+- In this balanced design, the mean time on a kart minus the overall mean separates additive driver and heat effects. Negative values mean faster. Rank and gap ranges include the full result, ties, and refits removing one driver or one heat at a time. These ranges describe sensitivity. They do not estimate probabilities. Held-out checks compare the remaining drivers’ estimates with the omitted driver's actual times within the series. Comparisons within a series are dependent.
+- A swap requires two drivers exchanging the same two karts within 45 minutes. The gap averages the two within-driver time differences in the same direction. This cancels a change common to both drivers. Traffic and individual improvement can still affect the result. The earliest completed exchange uses the closest available first heat. A result can contribute to one swap or one rotation.
+
+The calculation returns aggregate results without driver IDs. It does not alter any ranking.
+
 ### Offline evaluation
 
 Run `swift run -c release --package-path Tools KartPaceCheck /path/to/data 2026-12-21 2026-12-26 --stability`. The tool is separate from the library and makes no network requests. Supply one file per club (`drive.txt`, `premium.txt`, `narvskaya.txt`, `revo.txt`, `pulkovo.txt`). Use empty files for missing clubs. Each line contains five space-separated integers, e.g. `7 3 12 1797883200 32765` for kart, local driver index (0 if unknown), local heat index, Unix seconds and best lap in ms. Use a single source and layout per file, with consistent local indices. Keep real inputs outside Git.
 
 Each test day uses only the preceding seven Moscow days. For each driver, compare the median of their best laps per heat on each kart. Exclude ambiguous multi-kart heats and exact ties. All methods use the same pairs with a shared group in every fit. Each possible pair gets 1/N of that driver's day, where N includes pairs without predictions. A predicted tie earns half a point. The error column is 100 times mean absolute error in log time ratios. The equal baseline always predicts zero difference. The optional stability check removes each contributing driver or heat from the final training window in turn and reports the share of the three leading karts retained in the largest group. Display percentages are rounded to tenths, so tied ranks use kart ID order.
 
-Add `--trends` to print the experimental coverage and shifts for both periods ending on the last specified day.
+Optional diagnostics can be combined.
+
+- `--trends` prints experimental coverage and shifts for both periods ending on the last specified day.
+- `--crossovers` looks for exchanges and complete rotations within the selected dates. It skips days containing anonymous rows and prints how many days it skipped.
+- `--sensitivity` refits each seven-day training window after removing each contributing driver and each Moscow day in turn. A stable pair keeps its strict order in every refit. A tie, missing kart or split group fails this check. The summary compares the balanced ranking on stable and remaining held-out pairs. This computation is offline only.
 
 The direct checks compare the historical median gap and the balanced prediction on the same subset of held-out pairs. Order reversal means the historical median gap has opposite signs in the two order splits. These subsets overlap. The earlier and later groups can differ in driver skill or conditions, so a reversal does not establish a causal effect.
 
