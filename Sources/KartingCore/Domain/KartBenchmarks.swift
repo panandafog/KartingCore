@@ -3,10 +3,18 @@ import Foundation
 extension KartPaceAdjustment {
     /// Historical reference times from identifiable, unambiguous results. Lower is faster.
     public struct Benchmark: Sendable {
+        public struct DailyBest: Sendable {
+            /// Start of the Moscow calendar day, regardless of the phone's time zone.
+            public let day: Date
+            public let timeMS: Int
+        }
+
         public let source: DataSource
         public let configuration: String?
         public let drivers: Int
-        public let days: Int
+        /// Chronological, one point per observed day. Missing days are not interpolated.
+        public let dailyBests: [DailyBest]
+        public var days: Int { dailyBests.count }
         public let fastestMS: Int
         /// Best time reached by a second distinct driver. Can equal fastestMS.
         public let secondDriverMS: Int?
@@ -38,8 +46,9 @@ extension KartPaceAdjustment {
 
         func result(scope: BenchmarkScope) -> Benchmark {
             let best = drivers.values.sorted()
+            let daily = days.sorted { $0.key < $1.key }.map { Benchmark.DailyBest(day: $0.key, timeMS: $0.value) }
             return Benchmark(source: scope.source, configuration: scope.configuration, drivers: best.count,
-                             days: days.count, fastestMS: best[0], secondDriverMS: best.dropFirst().first,
+                             dailyBests: daily, fastestMS: best[0], secondDriverMS: best.dropFirst().first,
                              threeDriverMS: best.dropFirst(2).first,
                              medianDailyBestMS: days.count >= 3 ? median(days.values.map(Double.init)) : nil)
         }

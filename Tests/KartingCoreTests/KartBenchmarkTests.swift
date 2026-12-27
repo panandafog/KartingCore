@@ -40,6 +40,16 @@ struct KartBenchmarkTests {
         #expect(row.days == 1 && row.threeDriverMS == 30_200 && row.medianDailyBestMS == nil)
     }
 
+    @Test func insightPlotUsesOnlyActiveMoscowDaysAndKeepsTheOriginalTimes() throws {
+        let rows = [lap(30_600, "x", 0, "a", minute: -181), lap(30_200, "x", 0, "b", minute: -180),
+                    lap(30_400, "y", 0, "c"), lap(29_800, "y", 3, "d")]
+        let info = try #require(Pace.insights(samples: rows.reversed())["7"]?.first)
+        #expect(info.benchmark.dailyBests.map(\.timeMS) == [30_600, 30_200, 29_800])
+        #expect(info.benchmark.dailyBests.map { $0.day.timeIntervalSince1970 } == [-97_200, -10_800, 248_400])
+        #expect(info.benchmark.threeDriverMS == nil && info.benchmark.medianDailyBestMS == 30_200)
+        #expect(Pace.insights(samples: Array(rows[1...2])).isEmpty)
+    }
+
     @Test func conflictingAssignmentsDoNotDiscardUnrelatedKarts() throws {
         let rows = [lap(22_000, "p", 0, "a"), lap(23_000, "p", 0, "a", kart: "8"),
                     lap(24_000, "q", 0, "a", kart: "9"), lap(24_500, "q", 0, "a", kart: "9"),

@@ -51,6 +51,35 @@ struct KartCrossoverTests {
         #expect(swaps.map { $0.lastStart.timeIntervalSince1970 } == [1200, 1800])
     }
 
+    @Test func insightMirrorsBothDriverGapsAndSeparatesLayoutsAndSources() throws {
+        let swap = [lap("1", "x", 30_100, 0), lap("2", "y", 31_000, 0),
+                    lap("1", "y", 30_500, 10), lap("2", "x", 30_300, 10)]
+        let different = [lap("1", "x", 31_000, 20, layout: "B"), lap("1", "y", 31_100, 30, layout: "B"),
+                         lap("1", "z", 31_300, 40, layout: "B"), lap("1", "w", 31_200, 50, layout: "B")]
+        let otherSource = different.map { _ in lap("1", "x", 21_000, 1, source: .activityBoxLive) }
+        let series = square(3, start: 60)
+        let rows = Pace.insights(samples: (swap + different + otherSource + series).reversed())
+        let one = try #require(rows["1"])
+        #expect(one.map(\.benchmark.configuration) == ["A", "B"])
+        #expect(one[1].swaps.isEmpty && one[1].rotations.isEmpty)
+        let first = try #require(one.first?.swaps.first)
+        let second = try #require(rows["2"]?.first?.swaps.first)
+        #expect(first.kartFirstMS == -200 && first.opponentFirstMS == -500 && first.gapMS == -350)
+        #expect(second.kartFirstMS == 500 && second.opponentFirstMS == 200 && second.gapMS == 350)
+        #expect(second.kart == first.opponent && second.opponent == first.kart && second.agree)
+        #expect(Set(rows.keys) == ["1", "2", "3"])
+        #expect(rows.values.allSatisfy { $0.first?.rotations.count == 1 })
+        #expect(rows["3"]?.first?.swaps.isEmpty == true)
+    }
+
+    @Test func twoDriversCanShowAnExchangeWithoutCreatingAThreeDriverTime() throws {
+        let rows = [lap("1", "x", 30_100, 0), lap("2", "y", 30_000, 0),
+                    lap("1", "y", 30_000, 10), lap("2", "x", 30_100, 10)]
+        let result = try #require(Pace.insights(samples: rows)["2"]?.first)
+        #expect(result.benchmark.threeDriverMS == nil && result.benchmark.days == 1)
+        #expect(result.swaps.count == 1 && result.swaps[0].gapMS == 0 && !result.swaps[0].agree)
+    }
+
     @Test func swapsCannotCrossBoundariesOrUseAmbiguousAssignments() {
         let first = [lap("1", "x", 30_000, 0), lap("2", "y", 31_000, 0)]
         let second = [lap("1", "y", 30_300, 20), lap("2", "x", 31_200, 20)]

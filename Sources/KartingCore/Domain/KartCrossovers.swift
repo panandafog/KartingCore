@@ -10,10 +10,19 @@ extension KartPaceAdjustment {
             public let lastStart: Date
             public let kart: String
             public let opponent: String
+            /// Time on kart minus time on opponent for the driver who used kart first.
+            public let kartFirstMS: Double
+            /// Same sign convention for the driver who used opponent first.
+            public let opponentFirstMS: Double
             /// Mean of the two drivers' differences in ms. Negative favors kart.
-            public let gapMS: Double
+            public var gapMS: Double { (kartFirstMS + opponentFirstMS) / 2 }
             /// Both drivers set a strictly quicker time on the same kart.
-            public let agree: Bool
+            public var agree: Bool { kartFirstMS * opponentFirstMS > 0 }
+
+            var reversed: Self {
+                .init(source: source, configuration: configuration, firstStart: firstStart, lastStart: lastStart,
+                      kart: opponent, opponent: kart, kartFirstMS: -opponentFirstMS, opponentFirstMS: -kartFirstMS)
+            }
         }
 
         public struct Rotation: Sendable {
@@ -147,11 +156,9 @@ private extension KartPaceAdjustment.Crossovers {
                           used[i, default: []].isDisjoint(with: [a, b]), used[j, default: []].isDisjoint(with: [a, b]),
                           let one = first.times[a], let two = first.times[b],
                           let three = second.times[a], let four = second.times[b] else { continue }
-                    let gap1 = one - four
-                    let gap2 = three - two
                     swaps.append(.init(source: source, configuration: first.layout, firstStart: first.start,
                                        lastStart: second.start, kart: a, opponent: b,
-                                       gapMS: (gap1 + gap2) / 2, agree: gap1 * gap2 > 0))
+                                       kartFirstMS: one - four, opponentFirstMS: three - two))
                     used[i, default: []].formUnion([a, b])
                     used[j, default: []].formUnion([a, b])
                 }

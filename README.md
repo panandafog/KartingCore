@@ -63,6 +63,8 @@ For each peer, compare same-driver daily log time ratios in the same source, kno
 
 ### Experimental kart swaps and rotations
 
+For an opt-in kart detail screen, call `KartPaceAdjustment.insights(samples:)` once for the club and selected period. It returns sections by kart, source and layout, with the largest driver sample first. A section needs a three-driver time, at least two active days or an exchange. `benchmark.dailyBests` is chronological and uses Moscow day starts. Swaps and rotations are newest first. For either kart, both driver gaps use that kart's time minus its opponent's time. The first gap belongs to the driver who used the selected kart first. A zero is a tie. No identifiers of individual drivers are returned.
+
 Call `KartPaceAdjustment.crossovers(samples:)` only for an opt-in historical analysis. Supply all available results for one club. It groups by source and Moscow day and checks the layout, start time and assignments within each heat. Missing layouts only match other missing layouts. Duplicate laps for one assignment use its best time. A driver on multiple karts, a kart with multiple drivers, or conflicting timestamps invalidate the heat. Anonymous or absent results in the upstream collection can limit what the analysis detects.
 
 - A complete rotation requires N consecutive observed heats with the same N drivers and N karts (N ≥ 3). Every driver must use every kart exactly once. Starts must be at most 45 minutes apart. The search advances one heat after a failed candidate, so a preceding qualifying heat does not mask a complete series.
