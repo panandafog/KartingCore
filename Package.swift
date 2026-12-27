@@ -9,7 +9,7 @@ let package = Package(
         .target(
             name: "KartingCore",
             path: ".",
-            exclude: ["Tests", "README.md", "AGENTS.md"],
+            exclude: ["Tools", "Tests", "README.md", "AGENTS.md"],
             sources: ["Sources/KartingCore"],
             resources: [.copy("Resources/ActivityBoxVenues.json")]
         ),
