@@ -153,14 +153,12 @@ public enum PersonalTiming {
 }
 
 public struct LiveHeat: Equatable, Sendable {
-    private let id: String?
-    private let name: String
-    private let start: Date?
+    private let key: String
+    private let local: Bool
 
     public init(_ race: LiveRace) {
-        id = race.id
-        name = race.id == nil ? race.name : ""
-        start = race.id == nil ? race.startedAt : nil
+        key = race.sessionKey
+        local = race.stableID == nil
     }
 }
 
@@ -224,7 +222,7 @@ extension LiveRace {
         for index in rows.indices.dropFirst() {
             let current = rows[index]
             let previous = rows[index - 1]
-            guard current.interval == nil, let position = current.position, previous.position == position - 1,
+            guard current.interval == nil, let position = current.position, position > 1, previous.position == position - 1,
                   positions[position]?.count == 1, positions[position - 1]?.count == 1,
                   current.laps == leaderLaps, previous.laps == leaderLaps,
                   case .milliseconds(let leaderGap) = current.leaderGap else { continue }
@@ -236,7 +234,7 @@ extension LiveRace {
             } else {
                 continue
             }
-            if leaderGap >= previousGap { result[index].interval = .milliseconds(leaderGap - previousGap) }
+            if previousGap >= 0, leaderGap >= previousGap { result[index].interval = .milliseconds(leaderGap - previousGap) }
         }
         return result
     }

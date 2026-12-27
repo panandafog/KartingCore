@@ -82,7 +82,9 @@ public struct ActivityBoxLiveSnapshot: Decodable, Sendable {
         var rows = sortLiveDrivers((drivers ?? []).enumerated().map { $0.element.result(index: $0.offset) }.filter {
             seen.insert($0.id).inserted
         })
-        let lastNewLap = previous?.id == id
+        var identity = LiveRace(id: id, name: title, drivers: rows, flag: phase)
+        identity.identifySession(after: previous, at: now)
+        let lastNewLap = previous.map(LiveHeat.init) == LiveHeat(identity)
             ? Self.updateProgress(in: &rows, previous: previous, phase: phase, at: now) : nil
         let startedAt = startTimestamp.flatMap { timestamp -> Date? in
             guard timestamp > 0 else { return nil }
@@ -97,8 +99,10 @@ public struct ActivityBoxLiveSnapshot: Decodable, Sendable {
             guard stamp > now, (-5400...300).contains(local.timeIntervalSince(now)) else { return nil }
             return local
         }
-        return LiveRace(id: id, name: title, drivers: LiveRace.withIntervals(rows), flag: phase, lastNewLap: lastNewLap,
-                        progress: progress, startedAt: startedAt, rankingSlot: slot)
+        var result = LiveRace(id: id, name: title, drivers: LiveRace.withIntervals(rows), flag: phase, lastNewLap: lastNewLap,
+                              progress: progress, startedAt: startedAt, rankingSlot: slot)
+        result.localStart = identity.localStart
+        return result
     }
 
     private var progress: LiveRace.Progress? {
