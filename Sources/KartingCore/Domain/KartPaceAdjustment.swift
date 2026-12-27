@@ -90,42 +90,11 @@ public enum KartPaceAdjustment {
     }
 
     public static func scores(samples: [Sample], method: Method) -> [String: Score] {
-        let tracks = Set(samples.compactMap { sample -> RaceTrack? in
-            if case .archive(let reference) = sample.driver { return reference.track }
-            return nil
-        })
-        guard tracks.count <= 1 else { return [:] }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = ArchiveTime.moscow
-        var matched: [Context: [Sample]] = [:]
-        for sample in samples {
-            guard sample.time > 0, !sample.kart.isEmpty, !sample.heatID.isEmpty,
-                  sample.date.timeIntervalSince1970.isFinite else { continue }
-            let driver: Driver
-            switch sample.driver {
-            case .archive(let ref):
-                guard ref.kind == .driver, ref.id > 0 else { continue }
-                driver = sample.driver
-            case .activityBox(let id):
-                guard let normalized = ActivityBoxPilotIdentity.id(id) else { continue }
-                driver = .activityBox(normalized)
-            }
-            let context = Context(driver: driver, day: calendar.startOfDay(for: sample.date),
-                                  source: sample.source, configuration: sample.configuration?.trimmingCharacters(in: .whitespacesAndNewlines))
-            matched[context, default: []].append(sample)
-        }
+        let matched = contexts(samples)
         var graph: [String: [Comparison]] = [:]
         var support: [String: Set<Context>] = [:]
         for (context, samples) in matched {
-            // A shared driver ID on several karts in a single heat may represent a team or a guest.
-            let byKart: [String: [Sample]]
-            if method == .classic {
-                byKart = Dictionary(grouping: samples, by: \.kart)
-            } else {
-                let byHeat = Dictionary(grouping: samples, by: \.heatID)
-                let clean = byHeat.values.filter { Set($0.map(\.kart)).count == 1 }.flatMap { $0 }
-                byKart = Dictionary(grouping: clean, by: \.kart)
-            }
+            let byKart = runsByKart(samples, allowAmbiguous: method == .classic)
             guard byKart.count > 1 else { continue }
             let paces = byKart.map { kart, runs in
                 let heats = Dictionary(runs.map { ($0.heatID, $0.time) }, uniquingKeysWith: min)
@@ -210,5 +179,137 @@ public enum KartPaceAdjustment {
         let sorted = values.sorted()
         let middle = sorted.count / 2
         return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
+    }
+}
+
+extension KartPaceAdjustment {
+    private static func contexts(_ samples: [Sample]) -> [Context: [Sample]] {
+        let tracks = Set(samples.compactMap { sample -> RaceTrack? in
+            if case .archive(let reference) = sample.driver { return reference.track }
+            return nil
+        })
+        guard tracks.count <= 1 else { return [:] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = ArchiveTime.moscow
+        var matched: [Context: [Sample]] = [:]
+        for sample in samples {
+            guard sample.time > 0, !sample.kart.isEmpty, !sample.heatID.isEmpty,
+                  sample.date.timeIntervalSince1970.isFinite else { continue }
+            let driver: Driver
+            switch sample.driver {
+            case .archive(let ref):
+                guard ref.kind == .driver, ref.id > 0 else { continue }
+                driver = sample.driver
+            case .activityBox(let id):
+                guard let normalized = ActivityBoxPilotIdentity.id(id) else { continue }
+                driver = .activityBox(normalized)
+            }
+            let context = Context(driver: driver, day: calendar.startOfDay(for: sample.date),
+                                  source: sample.source, configuration: sample.configuration?.trimmingCharacters(in: .whitespacesAndNewlines))
+            matched[context, default: []].append(sample)
+        }
+        return matched
+    }
+
+    private static func runsByKart(_ samples: [Sample], allowAmbiguous: Bool) -> [String: [Sample]] {
+        if allowAmbiguous { return Dictionary(grouping: samples, by: \.kart) }
+        // A shared driver ID on several karts in a single heat may represent a team or a guest.
+        let byHeat = Dictionary(grouping: samples, by: \.heatID)
+        let clean = byHeat.values.filter { Set($0.map(\.kart)).count == 1 }.flatMap { $0 }
+        return Dictionary(grouping: clean, by: \.kart)
+    }
+}
+
+extension KartPaceAdjustment {
+    /// Observed comparisons only. A negative gap means the selected kart was quicker.
+    public struct HeadToHead: Encodable, Sendable {
+        public struct Split: Encodable, Sendable {
+            public let drivers: Int
+            public let gapMS: Int
+        }
+
+        public let opponent: String
+        public let wins: Int
+        public let losses: Int
+        public let ties: Int
+        public let gapMS: Int
+        /// Split by order only when the two sets of heats do not overlap.
+        public let earlier: Split?
+        public let later: Split?
+        public var drivers: Int { wins + losses + ties }
+    }
+
+    private struct Stint {
+        let kart: String
+        let pace: Double
+        let first: Date
+        let last: Date
+
+        init?(_ kart: String, _ runs: [Sample]) {
+            guard let first = runs.map(\.date).min(), let last = runs.map(\.date).max() else { return nil }
+            let heats = Dictionary(runs.map { ($0.heatID, $0.time) }, uniquingKeysWith: min)
+            self.kart = kart
+            self.first = first
+            self.last = last
+            pace = median(heats.values.map(Double.init))
+        }
+    }
+
+    private struct Match {
+        var gaps = [Driver: [Double]]()
+        var earlier = [Driver: [Double]]()
+        var later = [Driver: [Double]]()
+
+        mutating func record(_ a: Stint, _ b: Stint, driver: Driver) {
+            let gap = a.pace - b.pace
+            gaps[driver, default: []].append(gap)
+            if a.last < b.first { earlier[driver, default: []].append(gap) }
+            if b.last < a.first { later[driver, default: []].append(gap) }
+        }
+
+        func result(against opponent: String, reversed: Bool) -> HeadToHead {
+            let sign = reversed ? -1.0 : 1.0
+            func gap(_ values: [Driver: [Double]]) -> Int {
+                let ms = (sign * median(values.values.map(median))).rounded()
+                return Int(exactly: ms) ?? (ms < 0 ? -Int.max : Int.max)
+            }
+            func split(_ values: [Driver: [Double]]) -> HeadToHead.Split? {
+                guard !values.isEmpty else { return nil }
+                return .init(drivers: values.count, gapMS: gap(values))
+            }
+            let votes = gaps.values.map { (sign * median($0)).rounded() }
+            return HeadToHead(opponent: opponent, wins: votes.filter { $0 < 0 }.count,
+                              losses: votes.filter { $0 > 0 }.count, ties: votes.filter { $0 == 0 }.count,
+                              gapMS: gap(gaps),
+                              earlier: split(reversed ? later : earlier), later: split(reversed ? earlier : later))
+        }
+    }
+
+    /// One vote per provider-scoped driver across matched days. Does not infer indirect pairs.
+    public static func headToHead(samples: [Sample]) -> [String: [HeadToHead]] {
+        var matches: [String: [String: Match]] = [:]
+        for (context, rows) in contexts(samples) {
+            let byKart = runsByKart(rows, allowAmbiguous: false)
+            guard byKart.count >= 2 else { continue }
+            let stints = byKart.compactMap { Stint($0.key, $0.value) }.sorted { $0.kart < $1.kart }
+            for (i, a) in stints.enumerated() {
+                for b in stints.dropFirst(i + 1) {
+                    matches[a.kart, default: [:]][b.kart, default: Match()].record(a, b, driver: context.driver)
+                }
+            }
+        }
+        var result = [String: [HeadToHead]]()
+        for (kart, rivals) in matches {
+            for (other, match) in rivals {
+                result[kart, default: []].append(match.result(against: other, reversed: false))
+                result[other, default: []].append(match.result(against: kart, reversed: true))
+            }
+        }
+        return result.mapValues { comparisons in
+            comparisons.sorted {
+                (-$0.drivers, Int($0.opponent) ?? Int.max, $0.opponent) <
+                (-$1.drivers, Int($1.opponent) ?? Int.max, $1.opponent)
+            }
+        }
     }
 }
