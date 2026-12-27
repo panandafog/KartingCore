@@ -8,6 +8,22 @@ struct LiveStandingsTests {
     let middle = LiveDriver(id: "b", position: 2, laps: 6, leaderGap: .milliseconds(700))
     let back = LiveDriver(id: "c", position: 3, laps: 6, leaderGap: .milliseconds(2_100))
 
+    @Test func yellowMeansTheLatestCountedPassingOnly() throws {
+        func binary(_ ms: UInt32, flags: UInt32) -> Data {
+            let words: [UInt32] = [0, 1, 1, 0, 0, 0, 0, 0, 30_000, ms, 0, flags, 0]
+            return words.map(\.littleEndian).withUnsafeBytes { Data($0) }
+        }
+        let caution = binary(10_000, flags: 4)
+        let deleted = binary(11_000, flags: 1 << 20)
+        let later = binary(12_000, flags: 0)
+        let first = try #require(KartChronoParser.latestPassing(caution + deleted))
+        #expect(first.date == Date(timeIntervalSince1970: 10))
+        #expect(first.underYellow)
+        #expect(KartChronoParser.latestPassing(later + caution)?.underYellow == false)
+        #expect(KartChronoParser.latestPassing(binary(9_000, flags: 5)) == nil)
+        #expect(KartChronoParser.latestPassing(caution.dropLast()) == nil)
+    }
+
     @Test func missingStartDoesNotCarryLapHistoryAcrossHeats() throws {
         func frame(_ laps: Int, after previous: LiveRace?, offset: Double) throws -> LiveRace {
             let raw = #"{"S":1,"T":0,"N":"Heat","D":[{"D":12,"N":"A","K":"4","T":33012,"L":\#(laps)}]}"#

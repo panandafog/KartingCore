@@ -117,6 +117,7 @@ public struct LapResult: Identifiable, Sendable {
     public var labels: [String] = []
     public var isPaceLap = true
     public var countsForRace = true
+    public var underYellow = false
 
     public init(id: Int, number: Int?, time: Int?, position: String? = nil, raceLap: Int? = nil,
                 gap: String? = nil, interval: String? = nil, stint: Int? = nil, sectors: [Int?] = [],
