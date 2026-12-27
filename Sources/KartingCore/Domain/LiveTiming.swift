@@ -115,8 +115,13 @@ public struct LiveRace: Equatable, Sendable {
     public var progressObservedAt: Date?
     public var startedAt: Date?
     public var startReceivedAt: Date?
+    // Per connection only. Never send this value to the provider as a race ID.
+    var localStart: Date?
     public var rankingSlot: Date?
     public var lastPassingAt: Date?
+    /// Time of the most recent passing if it was explicitly marked yellow.
+    /// This describes a completed lap, not the current state of the track.
+    public var yellowLapAt: Date?
     public var lastSessionAt: Date?
     public var ranking: Ranking?
     public var configuration: String?
@@ -125,7 +130,7 @@ public struct LiveRace: Equatable, Sendable {
     public init(id: String? = nil, name: String, drivers: [LiveDriver], flag: Phase? = nil,
                 lastNewLap: Date? = nil, progress: Progress? = nil, progressObservedAt: Date? = nil,
                 startedAt: Date? = nil, startReceivedAt: Date? = nil, rankingSlot: Date? = nil,
-                lastPassingAt: Date? = nil, lastSessionAt: Date? = nil, ranking: Ranking? = nil,
+                lastPassingAt: Date? = nil, yellowLapAt: Date? = nil, lastSessionAt: Date? = nil, ranking: Ranking? = nil,
                 configuration: String? = nil, pitlaneKarts: [Int] = []) {
         self.id = id
         self.name = name
@@ -138,6 +143,7 @@ public struct LiveRace: Equatable, Sendable {
         self.startReceivedAt = startReceivedAt
         self.rankingSlot = rankingSlot
         self.lastPassingAt = lastPassingAt
+        self.yellowLapAt = yellowLapAt
         self.lastSessionAt = lastSessionAt
         self.ranking = ranking
         self.configuration = configuration

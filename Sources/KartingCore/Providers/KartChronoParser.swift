@@ -143,13 +143,21 @@ public enum KartChronoParser {
                 if number == nil && time == nil && flags & 2 != 0 { labels.append("Старт") }
                 let countsForRace = flags & (1 | (1 << 20) | (1 << 21)) == 0
                 let isPaceLap = countsForRace && number != nil && time != nil && flags & ((1 << 22) | (1 << 23)) == 0
-                return LapResult(id: integer(4), number: number, time: time, position: positive(16).map(String.init),
-                                 raceLap: positive(12), sectors: [20, 24, 28, 48].map(positive),
-                                 recordedAt: timestamp > 0 ? Date(timeIntervalSince1970: Double(timestamp) / 1000) : nil,
-                                 labels: labels, isPaceLap: isPaceLap, countsForRace: countsForRace)
+                var lap = LapResult(id: integer(4), number: number, time: time, position: positive(16).map(String.init),
+                                    raceLap: positive(12), sectors: [20, 24, 28, 48].map(positive),
+                                    recordedAt: timestamp > 0 ? Date(timeIntervalSince1970: Double(timestamp) / 1000) : nil,
+                                    labels: labels, isPaceLap: isPaceLap, countsForRace: countsForRace)
+                lap.underYellow = flags & 4 != 0
+                return lap
             }
         }
         .sorted { ($0.recordedAt ?? .distantPast, $0.id) < ($1.recordedAt ?? .distantPast, $1.id) }
+    }
+
+    public static func latestPassing(_ data: Data) -> (date: Date, underYellow: Bool)? {
+        let laps = decodeLaps(data).filter { $0.countsForRace && $0.number != nil && $0.time != nil }
+        guard let date = laps.last?.recordedAt else { return nil }
+        return (date, laps.contains { $0.recordedAt == date && $0.underYellow })
     }
 
     private static func statistics(for laps: [LapResult]) -> [ResultFact] {
