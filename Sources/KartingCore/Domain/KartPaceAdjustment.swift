@@ -183,29 +183,37 @@ public enum KartPaceAdjustment {
 }
 
 extension KartPaceAdjustment {
-    static func contexts(_ samples: [Sample]) -> [Context: [Sample]] {
+    static func hasSingleTrack(_ samples: [Sample]) -> Bool {
         let tracks = Set(samples.compactMap { sample -> RaceTrack? in
             if case .archive(let reference) = sample.driver { return reference.track }
             return nil
         })
-        guard tracks.count <= 1 else { return [:] }
+        return tracks.count <= 1
+    }
+
+    static func context(for sample: Sample, calendar: Calendar) -> Context? {
+        guard sample.time > 0, !sample.kart.isEmpty, !sample.heatID.isEmpty,
+              sample.date.timeIntervalSince1970.isFinite else { return nil }
+        let driver: Driver
+        switch sample.driver {
+        case .archive(let ref):
+            guard ref.kind == .driver, ref.id > 0 else { return nil }
+            driver = sample.driver
+        case .activityBox(let id):
+            guard let normalized = ActivityBoxPilotIdentity.id(id) else { return nil }
+            driver = .activityBox(normalized)
+        }
+        return Context(driver: driver, day: calendar.startOfDay(for: sample.date),
+                       source: sample.source, configuration: sample.configuration?.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    static func contexts(_ samples: [Sample]) -> [Context: [Sample]] {
+        guard hasSingleTrack(samples) else { return [:] }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = ArchiveTime.moscow
         var matched: [Context: [Sample]] = [:]
         for sample in samples {
-            guard sample.time > 0, !sample.kart.isEmpty, !sample.heatID.isEmpty,
-                  sample.date.timeIntervalSince1970.isFinite else { continue }
-            let driver: Driver
-            switch sample.driver {
-            case .archive(let ref):
-                guard ref.kind == .driver, ref.id > 0 else { continue }
-                driver = sample.driver
-            case .activityBox(let id):
-                guard let normalized = ActivityBoxPilotIdentity.id(id) else { continue }
-                driver = .activityBox(normalized)
-            }
-            let context = Context(driver: driver, day: calendar.startOfDay(for: sample.date),
-                                  source: sample.source, configuration: sample.configuration?.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard let context = context(for: sample, calendar: calendar) else { continue }
             matched[context, default: []].append(sample)
         }
         return matched
