@@ -47,11 +47,19 @@ Each app owns its HTTP and WebSocket connections, credential storage, and UI.
 
 `drivers` counts distinct provider-scoped identities. `comparisons` counts driver/day/source/layout contexts for the kart. These are sample sizes, not confidence levels. Timing alone cannot distinguish vehicle performance from traffic, changing layouts, weight, or a driver's learning curve.
 
+### Direct kart comparisons
+
+Use `KartPaceAdjustment.headToHead(samples:)` on the same single-club input. Each kart lists only opponents driven by at least one common driver on the same Moscow day, layout and source. Ambiguous multi-kart heats are excluded. Results are ordered by distinct driver count and then kart number. This comparison is descriptive and independent of the selected ranking method.
+
+Within each context, take the best lap per heat and then the median per kart. Subtract the opponent's time from the selected kart's time. Take the median gap per driver across contexts and finally the median across drivers. Negative values favor the selected kart. Each driver casts one vote, with gaps rounded to the nearest millisecond. The earlier and later splits repeat this procedure for visits where all heats on one kart precede all heats on the other. A driver may contribute to both splits on different days. Interleaved or simultaneous runs contribute only to the overall comparison. Driver IDs never appear in the output.
+
 ### Offline evaluation
 
 Run `swift run -c release --package-path Tools KartPaceCheck /path/to/data 2026-12-21 2026-12-26 --stability`. The tool is separate from the library and makes no network requests. Supply one file per club (`drive.txt`, `premium.txt`, `narvskaya.txt`, `revo.txt`, `pulkovo.txt`). Use empty files for missing clubs. Each line contains five space-separated integers, e.g. `7 3 12 1797883200 32765` for kart, local driver index (0 if unknown), local heat index, Unix seconds and best lap in ms. Use a single source and layout per file, with consistent local indices. Keep real inputs outside Git.
 
 Each test day uses only the preceding seven Moscow days. For each driver, compare the median of their best laps per heat on each kart. Exclude ambiguous multi-kart heats and exact ties. All methods use the same pairs with a shared group in every fit. Each possible pair gets 1/N of that driver's day, where N includes pairs without predictions. A predicted tie earns half a point. The error column is 100 times mean absolute error in log time ratios. The equal baseline always predicts zero difference. The optional stability check removes each contributing driver or heat from the final training window in turn and reports the share of the three leading karts retained in the largest group. Display percentages are rounded to tenths, so tied ranks use kart ID order.
+
+The direct checks compare the historical median gap and the balanced prediction on the same subset of held-out pairs. Order reversal means the historical median gap has opposite signs in the two order splits. These subsets overlap. The earlier and later groups can differ in driver skill or conditions, so a reversal does not establish a causal effect.
 
 ## Use the package with an app
 

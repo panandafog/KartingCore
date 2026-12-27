@@ -70,13 +70,31 @@ func pairs(_ runs: [Run]) -> [Pair] {
     return result
 }
 
+struct DirectCheck {
+    var count = 0
+    var votes = 0.0
+    var balanced = 0.0
+    var weight = 0.0
+
+    mutating func record(_ match: Pace.HeadToHead, prediction: Double, actual: Double, share: Double) {
+        func points(_ value: Double) -> Double { value == 0 ? 0.5 : value.sign == actual.sign ? 1 : 0 }
+        count += 1
+        votes += share * points(Double(match.gapMS))
+        balanced += share * points(prediction)
+        weight += share
+    }
+}
+
 struct Report {
+    var direct: [String: DirectCheck] = [:]
+
     var metrics: [String: Metric] = [:]
     var available = 0
     var visits = 0
     var weight = 0.0
 
-    mutating func test(_ visit: [Pair], scores: [Pace.Method: [String: Pace.Score]], raw: [String: [Double]]) {
+    mutating func test(_ visit: [Pair], scores: [Pace.Method: [String: Pace.Score]], raw: [String: [Double]],
+                       matches: [String: [Pace.HeadToHead]]) {
         guard !visit.isEmpty else { return }
         visits += 1
         available += visit.count
@@ -89,6 +107,18 @@ struct Report {
                 predictions[method] = log1p(x.percent / 100) - log1p(y.percent / 100)
             }
             guard predictions.count == scores.count else { continue }
+            if let match = matches[pair.a]?.first(where: { $0.opponent == pair.b }), let prediction = predictions[.balanced] {
+                var keys = ["any", match.drivers >= 3 ? "3+ drivers" : "1-2 drivers"]
+                if let before = match.earlier, let after = match.later {
+                    keys.append("both orders")
+                    if min(before.gapMS, after.gapMS) < 0 && max(before.gapMS, after.gapMS) > 0 {
+                        keys.append("order reversal")
+                    }
+                }
+                for key in keys {
+                    direct[key, default: DirectCheck()].record(match, prediction: prediction, actual: pair.actual, share: share)
+                }
+            }
             weight += share
             metrics["best", default: Metric()].record(log(a[0] / b[0]), actual: pair.actual, share: share)
             metrics["mean", default: Metric()].record(log(a[1] / b[1]), actual: pair.actual, share: share)
@@ -107,6 +137,11 @@ struct Report {
               visits > 0 ? String(format: "%.1f%%", 100 * weight / Double(visits)) : "—")
         for key in metrics.keys.sorted() where details || !key.contains(" ") {
             print(key.padding(toLength: 18, withPad: " ", startingAt: 0), metrics[key]!.summary)
+        }
+        for key in direct.keys.sorted() {
+            guard let item = direct[key], item.weight > 0 else { continue }
+            print("Direct", key, item.count, String(format: "pairs, median %.1f%% vs balanced %.1f%%",
+                                                    100 * item.votes / item.weight, 100 * item.balanced / item.weight))
         }
     }
 }
@@ -157,6 +192,7 @@ for track in RaceTrack.allCases where track != .primo {
     for day in start...end {
         let train = runs.filter { (day - 7 ..< day).contains($0.day) }
         let samples = train.compactMap(\.sample)
+        let matches = Pace.headToHead(samples: samples)
         let scores = Dictionary(uniqueKeysWithValues: Pace.Method.allCases.map { ($0, Pace.scores(samples: samples, method: $0)) })
         if args.contains("--stability") && day == end {
             for method in Pace.Method.allCases {
@@ -173,8 +209,8 @@ for track in RaceTrack.allCases where track != .primo {
         let tests = Dictionary(grouping: runs.filter { $0.day == day && $0.driver > 0 }, by: \.driver)
         for driver in tests.keys.sorted() {
             let visit = pairs(tests[driver]!)
-            report.test(visit, scores: scores, raw: raw)
-            total.test(visit, scores: scores, raw: raw)
+            report.test(visit, scores: scores, raw: raw, matches: matches)
+            total.test(visit, scores: scores, raw: raw, matches: matches)
         }
     }
     report.printSummary(track.rawValue)
