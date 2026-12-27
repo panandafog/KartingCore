@@ -88,11 +88,23 @@ public enum PrimoCabinet {
     }
 
     public static func checkLogin(_ text: String) throws {
-        let reply = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !reply.isEmpty, !reply.lowercased().hasPrefix("<!doctype"), !reply.lowercased().hasPrefix("<html") else {
-            throw PrimoCabinetError.format
+        let reply = text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
+        if reply == "ok" { return }
+        if reply == "not_log" { throw PrimoCabinetError.expired }
+        // A proxy can return an error document with HTTP 200. Only a cabinet
+        // rejection should cause clients to discard a remembered login.
+        guard let first = reply.first, !"<{[".contains(first), !isGatewayError(reply) else { throw PrimoCabinetError.format }
+        throw PrimoCabinetError.credentials
+    }
+
+    private static func isGatewayError(_ reply: String) -> Bool {
+        let message = reply.lowercased()
+        if message.hasPrefix("http/") { return true }
+        if let status = Int(message.prefix(while: \.isNumber)), status == 408 || status == 429 || (500...599).contains(status) {
+            return true
         }
-        guard reply == "ok" else { throw PrimoCabinetError.credentials }
+        return ["bad gateway", "gateway timeout", "service unavailable", "service temporarily unavailable",
+                "too many requests", "internal server error"].contains { message.hasPrefix($0) }
     }
 
     public static func fields(_ selection: Selection, start: Int, config: Ranking) -> [String: String] {
