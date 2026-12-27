@@ -148,6 +148,42 @@ func printCrossovers(_ rows: [Run], track: RaceTrack) {
     }
 }
 
+// Unlike a pair prediction this asks how close a historical time was to the next day's
+// best observed lap. Each kart-day counts once, regardless of how many drivers turned up.
+struct BenchmarkCheck {
+    private var available = 0
+    private var records = [Double]()
+    private var threeDrivers = [Double]()
+    private var dayMedians = [Double]()
+
+    mutating func record(history: [String: [Pace.Benchmark]], today: [String: [Pace.Benchmark]]) {
+        for (kart, values) in today {
+            for current in values {
+                guard let previous = history[kart]?.first(where: {
+                    $0.source == current.source && $0.configuration == current.configuration
+                }) else { continue }
+                available += 1
+                guard let three = previous.threeDriverMS, let median = previous.medianDailyBestMS else { continue }
+                let actual = Double(current.fastestMS)
+                records.append(abs(Double(previous.fastestMS) - actual))
+                threeDrivers.append(abs(Double(three) - actual))
+                dayMedians.append(abs(median - actual))
+            }
+        }
+    }
+
+    func printSummary(_ title: String) {
+        print("Benchmarks", title, "covered kart-days", records.count, "of", available)
+        guard !records.isEmpty else { return }
+        func median(_ values: [Double]) -> Double {
+            let sorted = values.sorted()
+            return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
+        }
+        print("Median absolute error (ms)", "record", median(records), "three drivers", median(threeDrivers),
+              "daily bests", median(dayMedians))
+    }
+}
+
 struct Report {
     var direct: [String: DirectCheck] = [:]
 
@@ -247,11 +283,12 @@ func dayIndex(_ text: String) -> Int? {
 
 let args = CommandLine.arguments
 guard args.count >= 4, let start = dayIndex(args[2]), let end = dayIndex(args[3]), start <= end else {
-    print("Usage: KartPaceCheck DIRECTORY YYYY-MM-DD YYYY-MM-DD [--stability] [--trends] [--crossovers] [--sensitivity]")
+    print("Usage: KartPaceCheck DIRECTORY YYYY-MM-DD YYYY-MM-DD [--stability] [--trends] [--crossovers] [--sensitivity] [--benchmarks]")
     exit(2)
 }
 print("Method              correct  log MAE  pairs")
 var total = Report()
+var allBenchmarks = BenchmarkCheck()
 var stability = [String: Stability]()
 for track in RaceTrack.allCases where track != .primo {
     let file = URL(fileURLWithPath: args[1]).appending(path: track.rawValue + ".txt")
@@ -273,9 +310,16 @@ for track in RaceTrack.allCases where track != .primo {
         }
     }
     var report = Report()
+    var benchmarks = BenchmarkCheck()
     for day in start...end {
         let train = runs.filter { (day - 7 ..< day).contains($0.day) }
         let samples = train.compactMap(\.sample)
+        if args.contains("--benchmarks") {
+            let history = Pace.benchmarks(samples: samples)
+            let today = Pace.benchmarks(samples: runs.filter { $0.day == day }.compactMap(\.sample))
+            benchmarks.record(history: history, today: today)
+            allBenchmarks.record(history: history, today: today)
+        }
         let matches = Pace.headToHead(samples: samples)
         let scores = Dictionary(uniqueKeysWithValues: Pace.Method.allCases.map { ($0, Pace.scores(samples: samples, method: $0)) })
         if args.contains("--stability") && day == end {
@@ -299,8 +343,10 @@ for track in RaceTrack.allCases where track != .primo {
         }
     }
     report.printSummary(track.rawValue)
+    if args.contains("--benchmarks") { benchmarks.printSummary(track.rawValue) }
 }
 total.printSummary("All clubs", details: true)
+if args.contains("--benchmarks") { allBenchmarks.printSummary("All clubs") }
 
 for method in stability.keys.sorted() {
     guard let check = stability[method], check.runs > 0 else { continue }

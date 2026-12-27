@@ -71,6 +71,12 @@ Call `KartPaceAdjustment.crossovers(samples:)` only for an opt-in historical ana
 
 The calculation returns aggregate results without driver IDs. It does not alter any ranking.
 
+### Experimental reference times
+
+Use `KartPaceAdjustment.benchmarks(samples:)` for an optional historical view. For each kart, source and trimmed layout, it reports the fastest observed time and the thresholds reached by at least two or three distinct drivers. Repeated laps by the same driver count once, even across days. The median daily best needs at least three active Moscow days and gives each day equal weight. Missing evidence yields `nil`. Ambiguous assignments do not contribute. A heat with conflicting layouts is skipped.
+
+A large gap can reflect different conditions or an unusual lap. Preserve the observed record and avoid describing these reference times as corrected records, personal targets or predictions. Sample sizes refer only to identifiable drivers in the supplied results.
+
 ### Offline evaluation
 
 Run `swift run -c release --package-path Tools KartPaceCheck /path/to/data 2026-12-21 2026-12-26 --stability`. The tool is separate from the library and makes no network requests. Supply one file per club (`drive.txt`, `premium.txt`, `narvskaya.txt`, `revo.txt`, `pulkovo.txt`). Use empty files for missing clubs. Each line contains five space-separated integers, e.g. `7 3 12 1797883200 32765` for kart, local driver index (0 if unknown), local heat index, Unix seconds and best lap in ms. Use a single source and layout per file, with consistent local indices. Keep real inputs outside Git.
@@ -82,6 +88,7 @@ Optional diagnostics can be combined.
 - `--trends` prints experimental coverage and shifts for both periods ending on the last specified day.
 - `--crossovers` looks for exchanges and complete rotations within the selected dates. It skips days containing anonymous rows and prints how many days it skipped.
 - `--sensitivity` refits each seven-day training window after removing each contributing driver and each Moscow day in turn. A stable pair keeps its strict order in every refit. A tie, missing kart or split group fails this check. The summary compares the balanced ranking on stable and remaining held-out pairs. This computation is offline only.
+- `--benchmarks` compares three historical reference times with the next day's best observed lap on the same kart. Each kart-day has equal weight. Median absolute errors use only cases with all three estimates. The denominator includes every kart-day with at least one previous observation in the training window.
 
 The direct checks compare the historical median gap and the balanced prediction on the same subset of held-out pairs. Order reversal means the historical median gap has opposite signs in the two order splits. These subsets overlap. The earlier and later groups can differ in driver skill or conditions, so a reversal does not establish a causal effect.
 
