@@ -45,7 +45,7 @@ public enum KartPaceAdjustment {
         public let sources: [DataSource]
     }
 
-    private struct Context: Hashable {
+    struct Context: Hashable {
         let driver: Driver
         let day: Date
         let source: DataSource
@@ -175,7 +175,7 @@ public enum KartPaceAdjustment {
         return (penalty == 0 ? [0] : []) + rows.map { $0[size] }
     }
 
-    private static func median(_ values: [Double]) -> Double {
+    static func median(_ values: [Double]) -> Double {
         let sorted = values.sorted()
         let middle = sorted.count / 2
         return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
@@ -183,7 +183,7 @@ public enum KartPaceAdjustment {
 }
 
 extension KartPaceAdjustment {
-    private static func contexts(_ samples: [Sample]) -> [Context: [Sample]] {
+    static func contexts(_ samples: [Sample]) -> [Context: [Sample]] {
         let tracks = Set(samples.compactMap { sample -> RaceTrack? in
             if case .archive(let reference) = sample.driver { return reference.track }
             return nil
@@ -211,7 +211,7 @@ extension KartPaceAdjustment {
         return matched
     }
 
-    private static func runsByKart(_ samples: [Sample], allowAmbiguous: Bool) -> [String: [Sample]] {
+    static func runsByKart(_ samples: [Sample], allowAmbiguous: Bool) -> [String: [Sample]] {
         if allowAmbiguous { return Dictionary(grouping: samples, by: \.kart) }
         // A shared driver ID on several karts in a single heat may represent a team or a guest.
         let byHeat = Dictionary(grouping: samples, by: \.heatID)
@@ -239,7 +239,7 @@ extension KartPaceAdjustment {
         public var drivers: Int { wins + losses + ties }
     }
 
-    private struct Stint {
+    struct Stint {
         let kart: String
         let pace: Double
         let first: Date

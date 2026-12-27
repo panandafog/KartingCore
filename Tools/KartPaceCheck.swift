@@ -179,7 +179,7 @@ func dayIndex(_ text: String) -> Int? {
 
 let args = CommandLine.arguments
 guard args.count >= 4, let start = dayIndex(args[2]), let end = dayIndex(args[3]), start <= end else {
-    print("Usage: KartPaceCheck DIRECTORY YYYY-MM-DD YYYY-MM-DD [--stability]")
+    print("Usage: KartPaceCheck DIRECTORY YYYY-MM-DD YYYY-MM-DD [--stability] [--trends]")
     exit(2)
 }
 print("Method              correct  log MAE  pairs")
@@ -188,6 +188,19 @@ var stability = [String: Stability]()
 for track in RaceTrack.allCases where track != .primo {
     let file = URL(fileURLWithPath: args[1]).appending(path: track.rawValue + ".txt")
     let runs = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map { try Run($0, track: track) }
+    if args.contains("--trends") {
+        let nextMorning = Date(timeIntervalSince1970: Double((end + 1) * 86400 - 10800))
+        for period in [TimingPeriod.week, .fortnight] {
+            let fleet = Pace.trends(samples: runs.compactMap(\.sample), period: period, now: nextMorning)
+            print("Trends", track.rawValue, period.rawValue, "with peers", fleet.count,
+                  "with matched windows", fleet.values.compactMap(\.change).count)
+            for kart in fleet.keys.sorted() {
+                guard let change = fleet[kart]?.change else { continue }
+                print("Shift", track.rawValue, period.rawValue, kart, change.percent, "drivers",
+                      change.earlierDrivers, change.recentDrivers, "agreement", change.agreeing, "of", change.opponents)
+            }
+        }
+    }
     var report = Report()
     for day in start...end {
         let train = runs.filter { (day - 7 ..< day).contains($0.day) }
