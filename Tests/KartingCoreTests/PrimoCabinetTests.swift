@@ -59,4 +59,17 @@ struct PrimoCabinetTests {
         #expect(throws: PrimoCabinetError.format) { try PrimoCabinet.checkLogin("<!doctype html>") }
         #expect(throws: PrimoCabinetError.credentials) { try PrimoCabinet.checkLogin("rejected") }
     }
+
+    @Test func maintenancePagesAndGatewayFailuresDoNotRejectSavedCredentials() throws {
+        for reply in [
+            "<h1>Service Unavailable</h1>", "\u{FEFF}<!DOCTYPE html>", #"{ "status": 503 }"#,
+            "HTTP/1.1 502 Bad Gateway", "503 Service Temporarily Unavailable", "Gateway Timeout",
+            "Too Many Requests", "Internal Server Error", "429", "  bad gateway\n"
+        ] {
+            #expect(throws: PrimoCabinetError.format) { try PrimoCabinet.checkLogin(reply) }
+        }
+        #expect(throws: PrimoCabinetError.expired) { try PrimoCabinet.checkLogin("not_log") }
+        #expect(throws: PrimoCabinetError.credentials) { try PrimoCabinet.checkLogin("rejected") }
+        try PrimoCabinet.checkLogin("\u{FEFF}ok\n")
+    }
 }
