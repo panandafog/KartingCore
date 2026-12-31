@@ -38,7 +38,7 @@ public struct PrimoArchiveIdentity: Codable, Sendable {
     public init(_ session: PrimoArchiveParser.Session) {
         id = session.heat.id
         start = Int(session.start.timeIntervalSince1970)
-        rows = session.drivers.map(Row.init)
+        rows = session.drivers.compactMap { $0.publishedName == nil ? nil : Row($0) }
     }
 
     /// The mobile chart may use a class rank and a different clock. Only use it to

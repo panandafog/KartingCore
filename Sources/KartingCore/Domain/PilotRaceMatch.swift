@@ -41,7 +41,7 @@ public enum PilotRaceMatch {
 
         // Match consecutive timed laps even when the feeds disagree about the out lap.
         public func matchesLaps(_ result: DriverResult) -> Bool {
-            guard sequence.count >= 4, result.lapResults.count >= 4,
+            guard result.publishedName != nil, sequence.count >= 4, result.lapResults.count >= 4,
                   ArchiveTime.milliseconds(result.bestLap) == bestLap else { return false }
             if let kart = ActivityBoxKartRecord.kartNumber(kart),
                let other = ActivityBoxKartRecord.kartNumber(result.kartForBestLap), kart != other { return false }
@@ -73,7 +73,7 @@ public enum PilotRaceMatch {
 
     public static func winner(in details: HeatDetails, named name: String) -> DriverResult? {
         let winners = details.drivers.filter { $0.position == "1" }
-        guard winners.count == 1, let winner = winners.first else { return nil }
+        guard winners.count == 1, let winner = winners.first, winner.publishedName != nil else { return nil }
         let names = [winner.name, winner.nickname].compactMap { $0 }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         return names.contains { $0.caseInsensitiveCompare(name) == .orderedSame } ? winner : nil
     }
