@@ -35,6 +35,8 @@ Each app owns its HTTP and WebSocket connections, credential storage, and UI.
 
 `PrimoArchiveIdentity` finds candidate sessions using the account nickname, best lap and approximate start. It checks the owner's finish against the signed-in classification before linking the drivers. A Best Times search alone cannot confirm a profile.
 
+The public Primo archive can omit driver names. `PrimoArchiveParser` keeps results with a positive kart number and exposes a missing name as `DriverResult.publishedName == nil` (`name` stays an empty string). Clients should display a localized kart label. Anonymous laps belong to one kart in one heat. Duplicate karts, a named occupant, a lap counter reset or conflicting times invalidate that kart's anonymous replay. Official standings and kart rankings remain available. Anonymous entries are excluded from pilot matching.
+
 ## Race analytics
 
 - `RacePace` compares drivers by the median of at least two eligible laps. It also reports the mean of the three fastest laps and how many laps finished within 500 ms of the best.

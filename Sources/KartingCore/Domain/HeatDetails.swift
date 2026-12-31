@@ -36,7 +36,9 @@ public struct HeatDetails: Sendable {
 public struct DriverResult: Identifiable, Sendable {
     public let id: Int
     public let position: String?
+    /// Empty for a kart-only classification. Keep presentation labels out of identity matching.
     public let name: String
+    public var publishedName: String? { name.isEmpty ? nil : name }
     public let kart: String?
     public let laps: Int?
     public let bestLap: String?

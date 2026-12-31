@@ -49,11 +49,11 @@ public enum PrimoArchiveParser {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let replay = data.flatMap { try? decoder.decode(Replay.self, from: $0) }
         var details = try parseDetails(html, url: url.appending(path: String(id)))
-        let groups = Dictionary(grouping: details.drivers) { DriverKey(name: $0.name, kart: $0.kart) }
-        let laps = replay?.lapsByDriver ?? [:]
+        let groups = Dictionary(grouping: details.drivers, by: DriverKey.init)
+        let laps = replay?.lapsByDriver(for: details.drivers) ?? [:]
         for index in details.drivers.indices {
             let driver = details.drivers[index]
-            let key = DriverKey(name: driver.name, kart: driver.kart)
+            let key = DriverKey(driver)
             guard groups[key]?.count == 1 else { continue }
             let recorded = laps[key] ?? []
             details.drivers[index].lapResults = recorded
@@ -70,7 +70,7 @@ public enum PrimoArchiveParser {
                 guard let kart = driver.kartProfile, let lap = ArchiveTime.milliseconds(driver.bestLap) else { continue }
                 samples[kart, default: []].append(TimingProfileResult(
                     id: session.heat.id, heat: session.heat, lapTime: lap, date: session.start, when: "",
-                    counterpart: nil, counterpartName: driver.name
+                    counterpart: nil, counterpartName: driver.publishedName
                 ))
             }
         }
@@ -134,17 +134,17 @@ public enum PrimoArchiveParser {
                 guard let index = columns.firstIndex(of: column) else { return nil }
                 return PrimoHTML.value(cells[index])
             }
-            guard let name = value("Driver") else { return nil }
+            let name = value("Driver")
             let kart = value("Kart")
+            let kartProfile = kart.flatMap(Int.init).flatMap { TimingProfileReference(track: .primo, kind: .kart, id: $0) }
+            guard name != nil || kartProfile != nil else { return nil }
             let facts = ["S1", "S2", "S3", "S4", "S5", "Last lap", "Interval"].compactMap { column -> ResultFact? in
                 guard let text = value(column) else { return nil }
                 let label = ["Last lap": "Последний круг", "Interval": "Интервал"][column] ?? column
                 return ResultFact(label: label, value: text)
             }
-            return DriverResult(id: index, position: value("Pos."), name: name, kart: kart, laps: value("Laps").flatMap(Int.init),
-                                bestLap: value("Best lap"), leaderGap: value("Gap"), kartProfile: kart.flatMap(Int.init).flatMap {
-                                    TimingProfileReference(track: .primo, kind: .kart, id: $0)
-                                }, facts: facts)
+            return DriverResult(id: index, position: value("Pos."), name: name ?? "", kart: kart, laps: value("Laps").flatMap(Int.init),
+                                bestLap: value("Best lap"), leaderGap: value("Gap"), kartProfile: kartProfile, facts: facts)
         }
     }
 }
@@ -168,17 +168,50 @@ private extension PrimoArchiveParser {
             let laps: Int?
             let gap: String?
             let interval: String?
+
+            var name: String? {
+                driver.flatMap { PrimoHTML.value($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
         }
 
         let frames: [Frame]
 
-        var lapsByDriver: [DriverKey: [LapResult]] {
+        func lapsByDriver(for drivers: [DriverResult]) -> [DriverKey: [LapResult]] {
+            // Kart numbers are evidence only within this heat, and only if both sources
+            // have one anonymous occupant. A later conflict invalidates the entire trace.
+            let grid = Dictionary(grouping: drivers, by: { $0.kartProfile?.id })
+            var eligible = Set(grid.compactMap { kart, rows in
+                rows.count == 1 && rows[0].publishedName == nil ? kart : nil
+            })
+            var lastNumber: [Int: Int] = [:]
             var laps: [DriverKey: [Int: LapResult]] = [:]
             for frame in frames {
+                var seen = Set<Int>()
                 for row in frame.rows {
-                    guard let number = row.laps, number > 0, let name = row.driver,
-                          let time = ArchiveTime.milliseconds(row.lastLap) else { continue }
-                    let key = DriverKey(name: name, kart: row.kartNo)
+                    let key: DriverKey
+                    let time = ArchiveTime.milliseconds(row.lastLap)
+                    if let kart = row.kartNo.flatMap(Int.init), eligible.contains(kart) {
+                        key = .kart(kart)
+                        guard row.name == nil, seen.insert(kart).inserted else {
+                            eligible.remove(kart)
+                            laps[key] = nil
+                            continue
+                        }
+                        if let number = row.laps {
+                            let previous = laps[key]?[number]?.time
+                            guard number >= lastNumber[kart, default: 0], previous == nil || time == nil || previous == time else {
+                                eligible.remove(kart)
+                                laps[key] = nil
+                                continue
+                            }
+                            lastNumber[kart] = number
+                        }
+                    } else if let name = row.name {
+                        key = .pilot(name, row.kartNo)
+                    } else {
+                        continue
+                    }
+                    guard let number = row.laps, number > 0, let time else { continue }
                     guard laps[key]?[number] == nil else { continue }
                     var sectors = [row.s1, row.s2, row.s3]
                     if row.s4 != nil || row.s5 != nil { sectors.append(row.s4) }
@@ -193,9 +226,17 @@ private extension PrimoArchiveParser {
         }
     }
 
-    struct DriverKey: Hashable {
-        let name: String
-        let kart: String?
+    enum DriverKey: Hashable {
+        case pilot(String, String?)
+        case kart(Int)
+
+        init(_ result: DriverResult) {
+            if result.publishedName == nil, let kart = result.kartProfile?.id {
+                self = .kart(kart)
+            } else {
+                self = .pilot(result.name, result.kart)
+            }
+        }
     }
 }
 
